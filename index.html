@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="format-detection" content="telephone=no" />
+<title>Berdy’s Paw 狗鞋相機量測器（獨立版）</title>
+<style>
+  :root {
+    --bp-bg: #faf6f0; --bp-card: #ffffff; --bp-ink: #231d19; --bp-muted: #6c6157;
+    --bp-border: #e5ddd2; --bp-accent: #b86b35; --bp-accent-soft: #f7ece3; --bp-dark: #231d19;
+    --bp-warn: #a8431f; --bp-ok: #2f6b3a;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bp-bg); color: var(--bp-ink); line-height: 1.55; overflow-x: hidden; }
+  .page-wrap { max-width: 760px; margin: 0 auto; padding: 12px 12px 48px; }
+  .card { background: var(--bp-card); border: 1px solid var(--bp-border); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .brand-row { display: flex; gap: 10px; align-items: flex-start; }
+  .brand-mark { width: 42px; height: 42px; border-radius: 12px; background: var(--bp-dark); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; }
+  .badge { display: inline-block; background: var(--bp-accent-soft); color: var(--bp-accent); border: 1px solid #e3c1a5; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+  h1 { margin: 2px 0 4px; font-size: 20px; line-height: 1.3; }
+  h2 { margin: 0 0 6px; font-size: 17px; }
+  h3 { margin: 10px 0 4px; font-size: 15px; }
+  .muted { color: var(--bp-muted); font-size: 13px; }
+  .small { font-size: 12px; }
+  .accent { color: var(--bp-accent); font-weight: 700; }
+  button, input, label.btn { font-family: inherit; }
+  button { cursor: pointer; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border-radius: 12px; padding: 10px 14px; font-size: 15px; font-weight: 700; border: 1px solid var(--bp-border); background: #fff; color: var(--bp-ink); cursor: pointer; text-align: center; }
+  .btn-primary { background: var(--bp-accent); border-color: var(--bp-accent); color: #fff; }
+  .btn-dark { background: var(--bp-dark); border-color: var(--bp-dark); color: #fff; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn-block { width: 100%; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn-row > .btn { flex: 1 1 140px; }
+  .brand-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .brand-card { border: 1.5px solid var(--bp-border); border-radius: 14px; padding: 10px; background: #fff; text-align: left; width: 100%; color: var(--bp-ink); }
+  .brand-card.active { border-color: var(--bp-accent); background: var(--bp-accent-soft); }
+  .brand-card b { display: block; font-size: 14px; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: #f2ece4; border-radius: 12px; padding: 3px; gap: 3px; }
+  .seg button { border: none; background: transparent; border-radius: 10px; min-height: 40px; font-size: 14px; font-weight: 700; color: var(--bp-muted); padding: 6px 4px; }
+  .seg button.active { background: #fff; color: var(--bp-ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .row-between { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .note { border: 1px solid var(--bp-border); background: #fbf8f4; border-radius: 12px; padding: 10px 12px; font-size: 13px; margin: 10px 0; }
+  .note.warn { background: #fff3ec; border-color: #f0c7b0; color: #6b2c12; }
+  .note.ok { background: #eef6ee; border-color: #c4dcc6; color: #1f4a28; }
+  .privacy { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--bp-ok); margin-top: 8px; }
+  .hidden { display: none !important; }
+  /* camera */
+  .cam-frame { position: relative; width: 100%; aspect-ratio: 3 / 4; background: #111; border-radius: 14px; overflow: hidden; margin-top: 10px; }
+  .cam-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cam-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .cam-tip { position: absolute; left: 8px; right: 8px; top: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: 12.5px; border-radius: 10px; padding: 6px 8px; text-align: center; pointer-events: none; }
+  /* measure */
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 8px; }
+  .step-chip { border: 2px solid var(--bp-border); background: #fff; border-radius: 12px; padding: 6px 2px; font-size: 12px; font-weight: 700; min-height: 48px; color: var(--bp-ink); line-height: 1.25; }
+  .step-chip .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 3px; vertical-align: -1px; }
+  .step-chip.active { border-color: var(--bp-ink); background: #f6f1ea; }
+  .step-chip.off { opacity: .45; }
+  .canvas-wrap { position: relative; width: 100%; border-radius: 12px; overflow: hidden; background: #222; }
+  #measure-canvas { display: block; width: 100%; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .zoom-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .zoom-row input[type=range] { flex: 1; min-width: 0; }
+  .zoom-row .btn { min-height: 40px; padding: 6px 12px; }
+  .readout { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .readout div { background: #f6f1ea; border-radius: 12px; padding: 8px 10px; }
+  .readout b { display: block; font-size: 22px; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-top: 8px; }
+  .chk input { width: 20px; height: 20px; }
+  /* manual */
+  .dim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .dim-box { border: 1px solid var(--bp-border); border-radius: 12px; padding: 10px; }
+  .dim-box label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .dim-box input[type=number] { width: 100%; font-size: 20px; font-weight: 700; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--bp-border); }
+  input[type=range] { width: 100%; accent-color: var(--bp-accent); height: 28px; }
+  .pill-bar { background: #f6f1ea; border-radius: 12px; padding: 8px 10px; font-size: 13px; margin-top: 10px; }
+  /* results */
+  .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .result-box { border: 1px solid var(--bp-border); border-radius: 14px; padding: 10px; text-align: center; }
+  .result-box.cur { border-color: var(--bp-accent); background: var(--bp-accent-soft); }
+  .result-size { font-size: 30px; font-weight: 800; line-height: 1.2; margin: 2px 0; word-break: keep-all; }
+  .result-size.out { font-size: 15px; color: var(--bp-warn); line-height: 1.35; padding: 6px 0; }
+  .overall { background: var(--bp-dark); color: #fff; border-radius: 14px; padding: 12px; margin-top: 10px; }
+  .overall-title { font-weight: 800; font-size: 16px; }
+  .store { background: #fff8f1; border: 1.5px solid #e3c1a5; border-radius: 14px; padding: 12px; margin-top: 10px; font-size: 14px; }
+  .store a { color: var(--bp-accent); font-weight: 700; }
+  .store ul { margin: 6px 0; padding-left: 18px; }
+  .status-line { min-height: 0; font-size: 13px; margin-top: 8px; color: var(--bp-ok); font-weight: 700; }
+  /* tables */
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--bp-border); padding: 7px 6px; text-align: left; vertical-align: top; }
+  th { background: #f6f1ea; white-space: nowrap; }
+  td:first-child { font-weight: 800; white-space: nowrap; }
+  tr.hit td { background: var(--bp-accent-soft); }
+  details summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+  ol { padding-left: 20px; margin: 6px 0; }
+  li { margin-bottom: 4px; }
+  textarea.copybox { width: 100%; min-height: 160px; font-size: 13px; border-radius: 10px; border: 1px solid var(--bp-border); padding: 8px; }
+  @media (max-width: 380px) { .result-size { font-size: 26px; } h1 { font-size: 18px; } .btn { font-size: 14px; } }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <header class="card">
+    <div class="brand-row">
+      <div class="brand-mark" aria-hidden="true">BP</div>
+      <div style="min-width:0">
+        <div><span style="font-size:18px;font-weight:800;margin-right:6px;">Berdy’s Paw 爪爪步</span><span class="badge">相機量測・獨立版</span></div>
+        <h1>狗鞋尺碼相機量測器</h1>
+        <div class="muted">拍一張狗狗腳掌＋信用卡的照片，就能換算腳長／腳寬並建議尺碼。也可以直接輸入已量好的數字。</div>
+      </div>
+    </div>
+    <div class="brand-grid" role="group" aria-label="選擇品牌">
+      <button id="brand-btn-hachi" type="button" class="brand-card active" data-brand="hachi"><b>Hachi&amp;co 洞洞鞋</b><span class="muted small">S / M / L</span></button>
+      <button id="brand-btn-wagwear" type="button" class="brand-card" data-brand="wagwear"><b>WagWear 寵物鞋</b><span class="muted small">XXXS～XXXL（含 XXSH）</span></button>
+    </div>
+    <div class="muted small" style="margin-top:6px;">兩個品牌尺碼定義不同，系統只依所選品牌換算，不混用。</div>
+  </header>
+
+  <section class="card">
+    <div class="row-between">
+      <h2>1. 量哪一隻腳？</h2>
+      <div class="seg" style="min-width:150px;">
+        <button id="paw-btn-front" type="button" class="active" data-paw="front">前腳</button>
+        <button id="paw-btn-rear" type="button" data-paw="rear">後腳</button>
+      </div>
+    </div>
+    <div class="muted small">前、後腳大小常常不同，建議兩隻都量。目前紀錄 → 前腳：<strong id="pill-front">尚未量測</strong>｜後腳：<strong id="pill-rear">尚未量測</strong></div>
+
+    <h2 style="margin-top:14px;">2. 選擇量測方式</h2>
+    <div class="seg">
+      <button id="method-btn-photo" type="button" class="active" data-method="photo">📷 相機／照片量測</button>
+      <button id="method-btn-manual" type="button" data-method="manual">✏️ 直接輸入</button>
+    </div>
+
+    <!-- PHOTO METHOD -->
+    <div id="method-photo-box">
+      <details class="note" open>
+        <summary>拍照前準備（30 秒看完）</summary>
+        <ol>
+          <li>準備一張<b>信用卡／悠遊卡／提款卡</b>（標準卡片 8.56 × 5.40 cm）當比例尺。</li>
+          <li>讓狗狗<b>站著、腳掌踩實</b>地面（不要抱起來量），撥開腳趾旁的長毛。</li>
+          <li>卡片<b>平放在腳掌旁、同一個平面</b>，不要壓在腳下或立起來。</li>
+          <li>手機<b>垂直由正上方俯拍</b>，腳掌和卡片都要完整入鏡。</li>
+        </ol>
+      </details>
+      <div class="btn-row">
+        <button id="btn-cam-start" type="button" class="btn btn-dark">開啟即時相機</button>
+        <label class="btn btn-primary" for="file-input">拍照／上傳照片</label>
+        <input id="file-input" type="file" accept="image/*" capture="environment" class="hidden" />
+      </div>
+      <div class="muted small" style="margin-top:6px;">「拍照／上傳照片」任何手機都能用；即時相機可以看到對位輔助線。</div>
+      <div class="privacy">🔒 <span>照片只在您的手機上處理，不會上傳到任何地方。</span></div>
+      <div id="cam-msg" class="note warn hidden"></div>
+
+      <div id="cam-box" class="hidden">
+        <div class="cam-frame" id="cam-frame">
+          <video id="cam-video" autoplay playsinline muted></video>
+          <svg viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">
+            <g fill="none" stroke="#ffffff" stroke-width="2.2" stroke-dasharray="7 5" opacity="0.9">
+              <!-- paw outline guide: heel pad + 4 toe pads -->
+              <path d="M62 236 C 62 205, 85 192, 102 192 C 119 192, 142 205, 142 236 C 142 262, 124 284, 102 284 C 80 284, 62 262, 62 236 Z" />
+              <ellipse cx="56" cy="178" rx="15" ry="21" />
+              <ellipse cx="85" cy="146" rx="15" ry="22" />
+              <ellipse cx="119" cy="146" rx="15" ry="22" />
+              <ellipse cx="148" cy="178" rx="15" ry="21" />
+            </g>
+            <g fill="rgba(80,160,255,0.12)" stroke="#5aa9ff" stroke-width="2.5">
+              <rect x="192" y="180" width="84" height="133" rx="8" />
+            </g>
+            <text x="234" y="250" fill="#ffffff" font-size="13" text-anchor="middle" font-weight="700">信用卡</text>
+            <text x="102" y="306" fill="#ffffff" font-size="13" text-anchor="middle" font-weight="700">腳掌</text>
+          </svg>
+          <div class="cam-tip">腳掌踩實、手機垂直俯拍、信用卡平放在腳掌旁同一平面</div>
+        </div>
+        <div class="muted small" id="cam-label" style="margin-top:4px;"></div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button id="btn-cam-snap" type="button" class="btn btn-primary" disabled>📸 拍照定格</button>
+          <button id="btn-cam-switch" type="button" class="btn">切換鏡頭</button>
+          <button id="btn-cam-stop" type="button" class="btn">關閉相機</button>
+        </div>
+      </div>
+
+      <div id="measure-box" class="hidden">
+        <h3>在照片上拉線量測</h3>
+        <div class="muted small">點下方步驟，再拖曳<b>圓形把手</b>對齊兩端點（按住線段中間可整條移動）。可用雙指或滑桿放大，拖曳時左上角會出現放大鏡。</div>
+        <div class="steps" id="steps">
+          <button type="button" class="step-chip" data-line="cardL"><span class="dot" style="background:#2f80ed"></span>①卡片長邊</button>
+          <button type="button" class="step-chip" data-line="cardS"><span class="dot" style="background:#56ccf2"></span>②卡片短邊</button>
+          <button type="button" class="step-chip" data-line="len"><span class="dot" style="background:#f2994a"></span>③腳長</button>
+          <button type="button" class="step-chip" data-line="wid"><span class="dot" style="background:#27ae60"></span>④腳寬</button>
+        </div>
+        <div id="step-hint" class="note" style="margin-top:0;"></div>
+        <div class="canvas-wrap" id="canvas-wrap"><canvas id="measure-canvas"></canvas></div>
+        <div class="zoom-row">
+          <button id="btn-zoom-out" type="button" class="btn" aria-label="縮小">－</button>
+          <input id="zoom-slider" type="range" min="1" max="6" step="0.1" value="1" aria-label="放大倍率" />
+          <button id="btn-zoom-in" type="button" class="btn" aria-label="放大">＋</button>
+          <button id="btn-zoom-reset" type="button" class="btn">全圖</button>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button id="btn-line-center" type="button" class="btn">把目前這條線移到畫面中央</button>
+        </div>
+        <label class="chk"><input id="chk-cardS" type="checkbox" checked /> 也標卡片短邊（5.40 cm），用來校驗比例、抓出拍歪的照片</label>
+        <div class="readout">
+          <div><span class="muted small">腳長（量測）</span><b id="ro-len">-- cm</b></div>
+          <div><span class="muted small">腳寬（量測）</span><b id="ro-wid">-- cm</b></div>
+        </div>
+        <div id="scale-msg" class="muted small" style="margin-top:6px;"></div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button id="btn-apply" type="button" class="btn btn-primary btn-block">✓ 套用為「<span id="apply-paw">前腳</span>」數值</button>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button id="btn-retake" type="button" class="btn">重新拍照／換照片</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MANUAL METHOD -->
+    <div id="method-manual-box" class="hidden">
+      <div class="muted small" style="margin-top:10px;">輸入<b id="label-paw">前腳</b>的量測數值（公分）。腳長：後肉墊後緣量到最長指甲前端；腳寬：腳掌最寬處。</div>
+      <div class="dim-grid">
+        <div class="dim-box">
+          <label for="input-length">腳長（cm）</label>
+          <input id="input-length" type="number" inputmode="decimal" step="0.1" min="1" max="15" placeholder="例如 6.3" />
+          <input id="range-length" type="range" step="0.1" min="2" max="13" value="6" aria-label="腳長滑桿" />
+        </div>
+        <div class="dim-box">
+          <label for="input-width">腳寬（cm）</label>
+          <input id="input-width" type="number" inputmode="decimal" step="0.1" min="1" max="15" placeholder="例如 5.8" />
+          <input id="range-width" type="range" step="0.1" min="2" max="12" value="5" aria-label="腳寬滑桿" />
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button id="btn-copy-front-rear" type="button" class="btn">複製前腳數值到後腳</button>
+        <button id="btn-clear-paw" type="button" class="btn">清除這隻腳</button>
+      </div>
+    </div>
+
+    <div class="note" style="margin-bottom:0;">
+      <label for="margin-slider" style="font-weight:700;">穿著預留空間：<span id="margin-text">+0.0 cm</span></label>
+      <input id="margin-slider" type="range" min="0" max="0.6" step="0.1" value="0" />
+      <div class="muted small">可設 0.0～0.6 cm，會加在量測值上再對照尺碼表。</div>
+    </div>
+  </section>
+
+  <section class="card" id="result-card">
+    <div class="row-between"><h2>3. 建議尺碼</h2><span id="result-brand" class="badge">Hachi&amp;co 洞洞鞋</span></div>
+    <div class="result-grid">
+      <div class="result-box" id="res-box-front"><div class="muted">前腳</div><div id="res-front" class="result-size">--</div><div id="res-front-d" class="muted small">尚未量測</div></div>
+      <div class="result-box" id="res-box-rear"><div class="muted">後腳</div><div id="res-rear" class="result-size">--</div><div id="res-rear-d" class="muted small">尚未量測</div></div>
+    </div>
+    <div class="overall"><div id="res-title" class="overall-title">請先量測或輸入腳長與腳寬</div><div id="res-desc" class="small" style="opacity:.92;">量完一隻腳就會顯示建議尺碼。</div></div>
+    <div id="brand-note" class="note"></div>
+    <div class="note small" style="margin:0;">⚠️ <b>量測僅供參考。</b>照片角度、毛量與站姿都會影響數值；介於兩個尺碼之間或前後腳差很多時，最準的方式是帶狗狗到門市試穿。</div>
+    <div class="store">
+      <div style="font-weight:800;font-size:15px;">🐾 免費到店量腳試穿</div>
+      <div class="small">歡迎帶毛孩到 Berdy’s Paw 爪爪步門市，現場幫您量腳、試穿到合腳為止。</div>
+      <ul class="small">
+        <li><b>台中門市：</b>台中市西區大隆路37號</li>
+        <li><b>埔里門市：</b>南投縣埔里鎮南昌街162號</li>
+      </ul>
+      <div class="small">電話：<a href="tel:0903603718">0903-603-718</a>｜官網：<a href="https://www.berdyspaw.com" target="_blank" rel="noopener">berdyspaw.com</a></div>
+    </div>
+    <div class="btn-row" style="margin-top:10px;">
+      <button id="btn-copy" type="button" class="btn btn-primary btn-block">複製量測結果（可貼到 LINE 傳給我們）</button>
+    </div>
+    <div id="status-line" class="status-line" role="status" aria-live="polite"></div>
+    <div id="copy-fallback" class="hidden"><div class="muted small">無法自動複製，請長按下方文字全選後複製：</div><textarea id="copy-text" class="copybox" readonly></textarea></div>
+  </section>
+
+  <section class="card">
+    <div class="row-between">
+      <h2>4. 尺寸對照表</h2>
+      <div class="seg" style="min-width:200px;">
+        <button id="tab-active" type="button" class="active" data-view="active">目前品牌</button>
+        <button id="tab-both" type="button" data-view="both">兩品牌</button>
+      </div>
+    </div>
+    <div id="table-hachi">
+      <h3>Hachi&amp;co 寵物洞洞鞋（cm）</h3>
+      <div class="table-scroll"><table><thead><tr><th>尺碼</th><th>腳寬</th><th>腳長</th><th>參考體重</th><th>常見犬種</th></tr></thead><tbody id="tbody-hachi"></tbody></table></div>
+    </div>
+    <div id="table-wagwear">
+      <h3>WagWear 寵物鞋（cm）</h3>
+      <div class="table-scroll"><table><thead><tr><th>尺碼</th><th>最大腳長</th><th>最大腳寬</th><th>參考體重</th></tr></thead><tbody id="tbody-wagwear"></tbody></table></div>
+      <div class="muted small" style="margin-top:6px;">註：WagWear 尺寸表為鞋子平均展開狀態量測的數據，並非鞋底長度；請特別注意腳掌寬度能否舒適平放在鞋內。</div>
+    </div>
+  </section>
+
+  <div class="muted small" style="text-align:center;">© 育見有限公司 Berdy’s Paw 爪爪步｜本工具離線也能使用</div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* =====================================================================
+   * 尺碼表（唯一資料來源）
+   * - HACHI_CHART：取自官網換算器 v1.0 原始碼。
+   * - WAGWEAR_CHART：WagWear 官方尺寸表（與官網商品頁尺寸圖一致），由 Ray 於 2026-12-15 確認。
+   *   WagWear 尺寸表是狗狗穿著鞋子時「鞋子平均展開狀態」所量測的數據，並非單純以鞋底實際長度計算。
+   * maxW / maxL：該尺碼可容納的最大腳寬／腳長（cm）。
+   * HACHI_MIN_W：Hachi&co 最小尺碼 S 的腳寬下限（取自 S 列 "5.5–6.0 cm"）。
+   * WAGWEAR_MIN_*：WagWear 表只有上限；比 XXXS（3.5 / 2.9）再小約一級（0.5 cm）以上視為超出範圍。
+   *   此下限為工具的判斷值，非 WagWear 官方數據。
+   * ===================================================================== */
+  var HACHI_CHART = [
+    { size: "S", widthLabel: "5.5–6.0 cm", lengthLabel: "5.5 cm", weightLabel: "9–15 kg", dogs: "柴犬、柯基、中型米克斯等", maxW: 6.0, maxL: 5.5 },
+    { size: "M", widthLabel: "6.0–6.5 cm", lengthLabel: "5.5–6.5 cm", weightLabel: "16–25 kg", dogs: "邊境、黃金母／偏瘦中大型犬等", maxW: 6.5, maxL: 6.5 },
+    { size: "L", widthLabel: "6.5–7.0 cm", lengthLabel: "6.5 cm", weightLabel: "26–35 kg+", dogs: "黃金公／壯碩犬、巨型貴賓、哈士奇、拉布拉多、薩摩耶等", maxW: 7.0, maxL: 6.5 }
+  ];
+  var HACHI_MIN_W = 5.5;
+  var WAGWEAR_CHART = [
+    { size: "XXXS", maxL: 3.5, maxW: 2.9, weight: "2–3 kg" },
+    { size: "XXS", maxL: 3.8, maxW: 3.5, weight: "3–5 kg" },
+    { size: "XXSH", maxL: 4.4, maxW: 4.1, weight: "5–7 kg" },
+    { size: "XS", maxL: 5.1, maxW: 4.8, weight: "7–11 kg" },
+    { size: "S", maxL: 6.4, maxW: 5.4, weight: "11–16 kg" },
+    { size: "M", maxL: 7.6, maxW: 6.0, weight: "16–22 kg" },
+    { size: "L", maxL: 8.9, maxW: 6.7, weight: "22–36 kg" },
+    { size: "XL", maxL: 10.2, maxW: 7.3, weight: "36–45 kg" },
+    { size: "XXL", maxL: 10.8, maxW: 8.3, weight: "45–55 kg" },
+    { size: "XXXL", maxL: 11.4, maxW: 9.2, weight: "55+ kg" }
+  ];
+  var WAGWEAR_MIN_L = 3.0, WAGWEAR_MIN_W = 2.4;
+  var SIZE_DISPLAY = { XXL: "XXL（2XL）", XXXL: "XXXL（3XL）" }; // 官網 Mojave 選項名稱為 2XL / 3XL
+  /* ===================================================================== */
+
+  var CARD_LONG_MM = 85.6, CARD_SHORT_MM = 53.98;
+  var OUT_MSG = "超出尺碼範圍，建議到門市量腳試穿";
+  var LINE_META = {
+    cardL: { color: "#2f80ed", name: "卡片長邊", hint: "① 把藍線兩端對齊<b>卡片長邊</b>的兩個角（8.56 cm）。" },
+    cardS: { color: "#56ccf2", name: "卡片短邊", hint: "② 把淺藍線兩端對齊<b>卡片短邊</b>的兩個角（5.40 cm），用來校驗比例。" },
+    len: { color: "#f2994a", name: "腳長", hint: "③ 橘線：一端放在<b>後肉墊後緣</b>，另一端放在<b>最長指甲前端</b>。" },
+    wid: { color: "#27ae60", name: "腳寬", hint: "④ 綠線：兩端放在腳掌<b>左右最寬處</b>（含腳趾外緣，不含長毛）。" }
+  };
+  // default line positions, relative to image (matches the camera guide overlay, viewBox 300x400)
+  var DEFAULT_LINES = {
+    cardL: [192 / 300, 180 / 400, 192 / 300, 313 / 400],
+    cardS: [192 / 300, 180 / 400, 276 / 300, 180 / 400],
+    len: [102 / 300, 284 / 400, 102 / 300, 124 / 400],
+    wid: [48 / 300, 236 / 400, 156 / 300, 236 / 400]
+  };
+
+  var state = {
+    brand: "hachi", paw: "front", method: "photo", margin: 0, tableView: "active",
+    m: { front: { width: null, length: null }, rear: { width: null, length: null } },
+    stream: null, facing: "environment",
+    img: null, lines: null, active: "cardL", useCardS: true,
+    view: { zoom: 1, ox: 0, oy: 0, s0: 1, cssW: 0, cssH: 0 },
+    pointers: {}, drag: null, pinch: null
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  function fmt(n) { return (Math.round(n * 10) / 10).toFixed(1); }
+  function sizeLabel(s) { return SIZE_DISPLAY[s] || s; }
+  function setStatus(msg) { var el = $("status-line"); el.textContent = msg || ""; if (msg) { clearTimeout(setStatus._t); setStatus._t = setTimeout(function () { el.textContent = ""; }, 4000); } }
+
+  /* ---------------- size matching ---------------- */
+  function matchSize(dim) {
+    if (dim.width == null || dim.length == null) return null;
+    var effW = +(dim.width + state.margin).toFixed(1);
+    var effL = +(dim.length + state.margin).toFixed(1);
+    var chart = state.brand === "hachi" ? HACHI_CHART : WAGWEAR_CHART;
+    if (state.brand === "hachi" && effW < HACHI_MIN_W) return { size: null, status: "under", effW: effW, effL: effL };
+    if (state.brand === "wagwear" && (effL < WAGWEAR_MIN_L || effW < WAGWEAR_MIN_W)) return { size: null, status: "under", effW: effW, effL: effL };
+    for (var i = 0; i < chart.length; i++) {
+      if (effW <= chart[i].maxW && effL <= chart[i].maxL) return { size: chart[i].size, status: "ok", effW: effW, effL: effL };
+    }
+    return { size: null, status: "over", effW: effW, effL: effL };
+  }
+  function brandLabel() { return state.brand === "hachi" ? "Hachi&co 洞洞鞋" : "WagWear 寵物鞋"; }
+  function dimText(d) { return d.width == null || d.length == null ? "尚未量測" : "長 " + fmt(d.length) + " × 寬 " + fmt(d.width) + " cm"; }
+
+  /* ---------------- render ---------------- */
+  function renderAll() {
+    var pawLabel = state.paw === "front" ? "前腳" : "後腳";
+    $("label-paw").textContent = pawLabel;
+    $("apply-paw").textContent = pawLabel;
+    $("pill-front").textContent = dimText(state.m.front);
+    $("pill-rear").textContent = dimText(state.m.rear);
+    $("margin-text").textContent = "+" + state.margin.toFixed(1) + " cm";
+    $("result-brand").textContent = brandLabel();
+    syncManualFields();
+
+    var f = matchSize(state.m.front), r = matchSize(state.m.rear);
+    renderResultBox("front", f); renderResultBox("rear", r);
+    $("res-box-front").classList.toggle("cur", state.paw === "front");
+    $("res-box-rear").classList.toggle("cur", state.paw === "rear");
+
+    var title, desc;
+    if (!f && !r) { title = "請先量測或輸入腳長與腳寬"; desc = "量完一隻腳就會顯示建議尺碼。"; }
+    else if ((f && f.status !== "ok") || (r && r.status !== "ok")) { title = OUT_MSG; desc = "量測值不在 " + brandLabel() + " 尺碼表範圍內，請先確認量法，或直接到門市由店員協助。"; }
+    else if (f && r) {
+      if (f.size === r.size) { title = "建議：" + brandLabel() + " " + sizeLabel(f.size); desc = "前後腳建議尺碼一致（預留 +" + state.margin.toFixed(1) + " cm）。"; }
+      else { title = "前後腳尺碼不同：前 " + sizeLabel(f.size) + "／後 " + sizeLabel(r.size); desc = "建議前後腳分開選碼，或到門市試穿確認。"; }
+    } else { var one = f || r; title = "建議：" + brandLabel() + " " + sizeLabel(one.size); desc = "目前只量了" + (f ? "前腳" : "後腳") + "，建議另一隻也量一下。"; }
+    $("res-title").textContent = title; $("res-desc").textContent = desc;
+
+    $("brand-note").innerHTML = state.brand === "hachi"
+      ? "<b>Hachi&amp;co 提醒：</b>依腳寬與腳長同時對照 S / M / L，兩者都要在範圍內；建議以較大的腳掌數值為準。"
+      : "<b>WagWear 提醒：</b>尺寸表為鞋子平均展開狀態的數據，量測時請注意腳掌寬度能否平放在鞋內。";
+    renderTables(f, r);
+  }
+  function renderResultBox(paw, res) {
+    var el = $("res-" + paw), d = $("res-" + paw + "-d");
+    el.classList.remove("out");
+    if (!res) { el.textContent = "--"; d.textContent = "尚未量測"; return; }
+    if (res.status !== "ok") { el.textContent = OUT_MSG; el.classList.add("out"); }
+    else el.textContent = sizeLabel(res.size);
+    d.textContent = "含預留：長 " + fmt(res.effL) + " × 寬 " + fmt(res.effW) + " cm";
+  }
+  function renderTables(f, r) {
+    function hit(size, brand) { return state.brand === brand && ((f && f.size === size) || (r && r.size === size)); }
+    $("tbody-hachi").innerHTML = HACHI_CHART.map(function (x) {
+      return "<tr class='" + (hit(x.size, "hachi") ? "hit" : "") + "'><td>" + x.size + "</td><td>" + x.widthLabel + "</td><td>" + x.lengthLabel + "</td><td>" + x.weightLabel + "</td><td>" + x.dogs + "</td></tr>";
+    }).join("");
+    $("tbody-wagwear").innerHTML = WAGWEAR_CHART.map(function (x) {
+      return "<tr class='" + (hit(x.size, "wagwear") ? "hit" : "") + "'><td>" + sizeLabel(x.size) + "</td><td>" + x.maxL.toFixed(1) + " cm</td><td>" + x.maxW.toFixed(1) + " cm</td><td>" + x.weight + "</td></tr>";
+    }).join("");
+    var both = state.tableView === "both";
+    $("table-hachi").classList.toggle("hidden", !both && state.brand !== "hachi");
+    $("table-wagwear").classList.toggle("hidden", !both && state.brand !== "wagwear");
+  }
+
+  /* ---------------- manual inputs (commit without overwriting while typing) ---------------- */
+  function syncManualFields() {
+    var cur = state.m[state.paw];
+    [["length", "input-length", "range-length"], ["width", "input-width", "range-width"]].forEach(function (a) {
+      var v = cur[a[0]], num = $(a[1]), rng = $(a[2]);
+      if (document.activeElement !== num) num.value = v == null ? "" : fmt(v);
+      if (document.activeElement !== rng && v != null) rng.value = fmt(v);
+    });
+  }
+  function parseDim(val) {
+    var n = parseFloat(String(val).replace(",", "."));
+    if (!isFinite(n)) return null;
+    return Math.max(1, Math.min(15, Math.round(n * 10) / 10));
+  }
+  function bindManual(dim, numId, rngId) {
+    var num = $(numId), rng = $(rngId);
+    num.addEventListener("input", function () { // update state live, but never rewrite the field being typed in
+      var v = parseDim(num.value);
+      state.m[state.paw][dim] = num.value.trim() === "" ? null : v;
+      renderAll();
+    });
+    num.addEventListener("change", function () { num.blur(); renderAll(); });
+    num.addEventListener("blur", function () { renderAll(); });
+    rng.addEventListener("input", function () { state.m[state.paw][dim] = parseDim(rng.value); renderAll(); });
+  }
+
+  /* ---------------- camera ---------------- */
+  function cameraUnsupportedReason() {
+    if (window.isSecureContext === false) return "目前的開啟方式不支援即時相機（瀏覽器只允許在 https 安全網址開鏡頭）。請改按「拍照／上傳照片」，一樣可以量測。";
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return "這個瀏覽器（例如 LINE 內建瀏覽器或檔案預覽）不支援即時相機。請改按「拍照／上傳照片」，或用 Chrome／Safari 開啟。";
+    return null;
+  }
+  function showCamMsg(msg) { var el = $("cam-msg"); el.innerHTML = msg; el.classList.toggle("hidden", !msg); }
+  function stopCamera() {
+    if (state.stream) { state.stream.getTracks().forEach(function (t) { t.stop(); }); state.stream = null; }
+    $("cam-video").srcObject = null;
+    $("cam-box").classList.add("hidden");
+    $("btn-cam-snap").disabled = true;
+  }
+  function startCamera() {
+    var reason = cameraUnsupportedReason();
+    if (reason) { showCamMsg(reason); return Promise.resolve(false); }
+    showCamMsg("");
+    stopCamera();
+    var hi = { width: { ideal: 1920 }, height: { ideal: 1440 } };
+    var tries = [
+      { video: Object.assign({ facingMode: { exact: state.facing } }, hi), audio: false },
+      { video: Object.assign({ facingMode: state.facing }, hi), audio: false },
+      { video: true, audio: false }
+    ];
+    var i = 0, lastErr = null;
+    function next() {
+      if (i >= tries.length) return Promise.reject(lastErr);
+      var c = tries[i++];
+      return navigator.mediaDevices.getUserMedia(c).catch(function (e) {
+        lastErr = e;
+        if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) throw e;
+        return next();
+      });
+    }
+    return next().then(function (stream) {
+      state.stream = stream;
+      var v = $("cam-video");
+      v.srcObject = stream;
+      $("cam-box").classList.remove("hidden");
+      $("measure-box").classList.add("hidden");
+      var track = stream.getVideoTracks()[0];
+      $("cam-label").textContent = "使用鏡頭：" + (track && track.label ? track.label : (state.facing === "environment" ? "後鏡頭" : "前鏡頭"));
+      var p = v.play(); if (p && p.catch) p.catch(function () {});
+      var ready = function () { if (v.videoWidth) $("btn-cam-snap").disabled = false; };
+      v.onloadedmetadata = ready; v.onplaying = ready; ready();
+      $("cam-frame").scrollIntoView({ behavior: "smooth", block: "start" });
+      return true;
+    }).catch(function (e) {
+      var name = e && e.name;
+      var msg = "無法開啟相機。請改按「拍照／上傳照片」，一樣可以量測。";
+      if (name === "NotAllowedError" || name === "SecurityError") msg = "相機權限被拒絕。可以到瀏覽器設定允許相機，或直接改按「拍照／上傳照片」。";
+      else if (name === "NotFoundError" || name === "OverconstrainedError") msg = "找不到可用的相機。請改按「拍照／上傳照片」。";
+      else if (name === "NotReadableError") msg = "相機正被其他 App 使用中，請關閉後再試，或改按「拍照／上傳照片」。";
+      showCamMsg(msg);
+      return false;
+    });
+  }
+  function snap() {
+    var v = $("cam-video");
+    if (!v.videoWidth) return;
+    // crop to the visible 3:4 frame (object-fit: cover) so guides map 1:1 onto the photo
+    var vw = v.videoWidth, vh = v.videoHeight, target = 3 / 4, sx = 0, sy = 0, sw = vw, sh = vh;
+    if (vw / vh > target) { sw = vh * target; sx = (vw - sw) / 2; } else { sh = vw / target; sy = (vh - sh) / 2; }
+    var c = document.createElement("canvas");
+    c.width = Math.round(sw); c.height = Math.round(sh);
+    c.getContext("2d").drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    stopCamera();
+    loadMeasureImage(c);
+  }
+  function handleFile(ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var maxSide = 2400, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, maxSide / Math.max(w, h));
+      var c = document.createElement("canvas");
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      stopCamera();
+      loadMeasureImage(c);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); showCamMsg("這張照片無法讀取（部分 HEIC 格式不支援），請改用一般拍照或截圖後再上傳。"); };
+    img.src = url;
+    ev.target.value = "";
+  }
+
+  /* ---------------- measuring canvas ---------------- */
+  var canvas, ctx;
+  function loadMeasureImage(src) {
+    state.img = src;
+    var W = src.width, H = src.height;
+    state.lines = {};
+    Object.keys(DEFAULT_LINES).forEach(function (k) {
+      var d = DEFAULT_LINES[k];
+      state.lines[k] = { x1: d[0] * W, y1: d[1] * H, x2: d[2] * W, y2: d[3] * H };
+    });
+    state.active = "cardL";
+    showCamMsg("");
+    $("measure-box").classList.remove("hidden");
+    layoutCanvas(true);
+    updateStepsUI();
+    updateReadout();
+    $("measure-box").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function layoutCanvas(resetView) {
+    if (!state.img) return;
+    var wrap = $("canvas-wrap");
+    var cssW = wrap.clientWidth || 340;
+    var maxH = Math.max(280, Math.round(window.innerHeight * 0.66));
+    var W = state.img.width, H = state.img.height;
+    var s0 = Math.min(cssW / W, maxH / H);
+    var cssH = Math.round(Math.min(maxH, H * (cssW / W)));
+    var dpr = window.devicePixelRatio || 1;
+    canvas.style.height = cssH + "px";
+    canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+    var v = state.view;
+    if (resetView || !v.cssW) { v.zoom = 1; }
+    v.s0 = s0; v.cssW = cssW; v.cssH = cssH; v.dpr = dpr;
+    if (resetView) centerView();
+    clampView();
+    $("zoom-slider").value = v.zoom;
+    draw();
+  }
+  function scale() { return state.view.s0 * state.view.zoom; }
+  function centerView() { var v = state.view, s = scale(); v.ox = (v.cssW - state.img.width * s) / 2; v.oy = (v.cssH - state.img.height * s) / 2; }
+  function clampView() {
+    var v = state.view, s = scale(), iw = state.img.width * s, ih = state.img.height * s;
+    if (iw <= v.cssW) v.ox = (v.cssW - iw) / 2; else v.ox = Math.min(0, Math.max(v.cssW - iw, v.ox));
+    if (ih <= v.cssH) v.oy = (v.cssH - ih) / 2; else v.oy = Math.min(0, Math.max(v.cssH - ih, v.oy));
+  }
+  function setZoom(z, cx, cy) {
+    var v = state.view; z = Math.max(1, Math.min(6, z));
+    if (cx == null) { cx = v.cssW / 2; cy = v.cssH / 2; }
+    var ix = (cx - v.ox) / scale(), iy = (cy - v.oy) / scale();
+    v.zoom = z;
+    v.ox = cx - ix * scale(); v.oy = cy - iy * scale();
+    clampView();
+    $("zoom-slider").value = z;
+    draw();
+  }
+  function toScreen(x, y) { var v = state.view, s = scale(); return { x: v.ox + x * s, y: v.oy + y * s }; }
+  function toImage(cx, cy) { var v = state.view, s = scale(); return { x: (cx - v.ox) / s, y: (cy - v.oy) / s }; }
+  function visibleLines() { return ["cardL", "cardS", "len", "wid"].filter(function (k) { return k !== "cardS" || state.useCardS; }); }
+  function lineLenPx(l) { return Math.hypot(l.x2 - l.x1, l.y2 - l.y1); }
+
+  var rafPending = false;
+  function requestDraw() { if (!rafPending) { rafPending = true; requestAnimationFrame(function () { rafPending = false; draw(); }); } }
+  function draw() {
+    if (!state.img || !ctx) return;
+    var v = state.view, dpr = v.dpr || 1, s = scale();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#222"; ctx.fillRect(0, 0, v.cssW, v.cssH);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(state.img, v.ox, v.oy, state.img.width * s, state.img.height * s);
+    var order = visibleLines().filter(function (k) { return k !== state.active; }).concat([state.active]);
+    var sc = scaleInfo();
+    order.forEach(function (k) { drawLine(k, k === state.active, sc); });
+    if (state.drag && state.drag.type === "handle") drawLoupe();
+  }
+  function drawLine(k, active, sc) {
+    var l = state.lines[k], m = LINE_META[k];
+    var a = toScreen(l.x1, l.y1), b = toScreen(l.x2, l.y2);
+    ctx.save();
+    ctx.globalAlpha = active ? 1 : 0.75;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.lineWidth = active ? 6 : 5;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.strokeStyle = m.color; ctx.lineWidth = active ? 3 : 2.5;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    [a, b].forEach(function (p) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, active ? 14 : 11, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,.28)"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = m.color; ctx.stroke();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = "#fff";
+      ctx.beginPath(); ctx.moveTo(p.x - 6, p.y); ctx.lineTo(p.x + 6, p.y); ctx.moveTo(p.x, p.y - 6); ctx.lineTo(p.x, p.y + 6); ctx.stroke();
+    });
+    var label = m.name;
+    if ((k === "len" || k === "wid") && sc.pxPerMm) label += " " + fmt(lineLenPx(l) / sc.pxPerMm / 10) + " cm";
+    var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    ctx.font = "bold 13px -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif";
+    var tw = ctx.measureText(label).width + 12;
+    var offX = k === "len" ? -tw - 10 : 10, offY = (k === "wid" || k === "cardS") ? -30 : 6;
+    var lx = Math.max(2, Math.min(state.view.cssW - tw - 2, mx + offX)), ly = Math.max(2, Math.min(state.view.cssH - 24, my + offY));
+    ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(lx, ly, tw, 22);
+    ctx.fillStyle = "#fff"; ctx.fillText(label, lx + 6, ly + 16);
+    ctx.restore();
+  }
+  function drawLoupe() {
+    var d = state.drag, l = state.lines[d.key];
+    var px = d.end === 1 ? l.x1 : l.x2, py = d.end === 1 ? l.y1 : l.y2;
+    var p = toScreen(px, py), v = state.view;
+    var R = 56, mag = 3;
+    var cx = p.x < v.cssW / 2 ? v.cssW - R - 8 : R + 8, cy = R + 8; // opposite side from finger
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.closePath();
+    ctx.fillStyle = "#222"; ctx.fill();
+    ctx.clip();
+    var s = scale() * mag;
+    ctx.drawImage(state.img, cx - px * s, cy - py * s, state.img.width * s, state.img.height * s);
+    // the line segment inside the loupe
+    var a = { x: cx + (l.x1 - px) * s, y: cy + (l.y1 - py) * s }, b = { x: cx + (l.x2 - px) * s, y: cy + (l.y2 - py) * s };
+    ctx.strokeStyle = LINE_META[d.key].color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx - 12, cy); ctx.lineTo(cx + 12, cy); ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 12); ctx.stroke();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke();
+  }
+  function hitTest(cx, cy, pointerType) {
+    var handleR = pointerType === "mouse" ? 16 : 28;
+    var keys = [state.active].concat(visibleLines().filter(function (k) { return k !== state.active; }));
+    var best = null;
+    keys.forEach(function (k, idx) {
+      var l = state.lines[k];
+      [[1, l.x1, l.y1], [2, l.x2, l.y2]].forEach(function (e) {
+        var p = toScreen(e[1], e[2]), d = Math.hypot(p.x - cx, p.y - cy) - (idx === 0 ? 6 : 0);
+        if (d < handleR && (!best || d < best.d)) best = { type: "handle", key: k, end: e[0], d: d };
+      });
+    });
+    if (best) return best;
+    for (var i = 0; i < keys.length; i++) {
+      var l = state.lines[keys[i]], a = toScreen(l.x1, l.y1), b = toScreen(l.x2, l.y2);
+      var dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy || 1;
+      var t = Math.max(0, Math.min(1, ((cx - a.x) * dx + (cy - a.y) * dy) / L2));
+      var d = Math.hypot(a.x + t * dx - cx, a.y + t * dy - cy);
+      if (d < (pointerType === "mouse" ? 8 : 16) && t > 0.15 && t < 0.85) return { type: "line", key: keys[i] };
+    }
+    return { type: "pan" };
+  }
+  function localPoint(e) { var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function onDown(e) {
+    if (!state.img) return;
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    var p = localPoint(e);
+    state.pointers[e.pointerId] = p;
+    var ids = Object.keys(state.pointers);
+    if (ids.length === 2) {
+      var a = state.pointers[ids[0]], b = state.pointers[ids[1]];
+      state.drag = null;
+      state.pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: state.view.zoom, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+      draw(); return;
+    }
+    var h = hitTest(p.x, p.y, e.pointerType);
+    var ip = toImage(p.x, p.y);
+    if (h.type === "handle" || h.type === "line") { if (state.active !== h.key) { state.active = h.key; updateStepsUI(); } }
+    state.drag = { type: h.type, key: h.key, end: h.end, start: p, startImg: ip, orig: h.key ? Object.assign({}, state.lines[h.key]) : null, ox: state.view.ox, oy: state.view.oy };
+    draw();
+  }
+  function onMove(e) {
+    if (!state.pointers[e.pointerId]) return;
+    e.preventDefault();
+    var p = localPoint(e);
+    state.pointers[e.pointerId] = p;
+    if (state.pinch) {
+      var ids = Object.keys(state.pointers); if (ids.length < 2) return;
+      var a = state.pointers[ids[0]], b = state.pointers[ids[1]];
+      var dist = Math.hypot(a.x - b.x, a.y - b.y);
+      var mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      state.view.ox += mid.x - state.pinch.mid.x; state.view.oy += mid.y - state.pinch.mid.y;
+      state.pinch.mid = mid;
+      setZoom(state.pinch.zoom * dist / state.pinch.dist, mid.x, mid.y);
+      return;
+    }
+    var d = state.drag; if (!d) return;
+    if (d.type === "pan") { state.view.ox = d.ox + (p.x - d.start.x); state.view.oy = d.oy + (p.y - d.start.y); clampView(); requestDraw(); return; }
+    var ip = toImage(p.x, p.y), l = state.lines[d.key];
+    var W = state.img.width, H = state.img.height;
+    function cl(v, max) { return Math.max(0, Math.min(max, v)); }
+    if (d.type === "handle") {
+      var nx = cl(d.orig["x" + d.end] + (ip.x - d.startImg.x), W), ny = cl(d.orig["y" + d.end] + (ip.y - d.startImg.y), H);
+      l["x" + d.end] = nx; l["y" + d.end] = ny;
+    } else {
+      var dx = ip.x - d.startImg.x, dy = ip.y - d.startImg.y;
+      l.x1 = cl(d.orig.x1 + dx, W); l.y1 = cl(d.orig.y1 + dy, H); l.x2 = cl(d.orig.x2 + dx, W); l.y2 = cl(d.orig.y2 + dy, H);
+    }
+    updateReadout();
+    requestDraw();
+  }
+  function onUp(e) {
+    delete state.pointers[e.pointerId];
+    if (Object.keys(state.pointers).length < 2) state.pinch = null;
+    if (Object.keys(state.pointers).length === 0) state.drag = null;
+    else if (!state.pinch) state.drag = null;
+    draw();
+  }
+
+  function scaleInfo() {
+    if (!state.lines) return {};
+    var long = lineLenPx(state.lines.cardL) / CARD_LONG_MM;
+    if (!state.useCardS) return { pxPerMm: long, long: long };
+    var short = lineLenPx(state.lines.cardS) / CARD_SHORT_MM;
+    return { pxPerMm: (long + short) / 2, long: long, short: short, diff: Math.abs(long - short) / ((long + short) / 2) };
+  }
+  function currentMeasure() {
+    var sc = scaleInfo(); if (!sc.pxPerMm) return null;
+    return { length: lineLenPx(state.lines.len) / sc.pxPerMm / 10, width: lineLenPx(state.lines.wid) / sc.pxPerMm / 10, sc: sc };
+  }
+  function updateReadout() {
+    var m = currentMeasure(); if (!m) return;
+    $("ro-len").textContent = fmt(m.length) + " cm";
+    $("ro-wid").textContent = fmt(m.width) + " cm";
+    var msg = "比例尺：" + (m.sc.pxPerMm).toFixed(2) + " 像素/mm";
+    var el = $("scale-msg");
+    el.classList.remove("accent");
+    if (m.sc.diff != null) {
+      msg += "｜卡片長短邊比例差 " + (m.sc.diff * 100).toFixed(1) + "%";
+      if (m.sc.diff > 0.04) { msg += " ⚠️ 差距偏大：請確認兩條藍線都對準卡片角，或手機是否沒有垂直俯拍（建議重拍）。"; el.classList.add("accent"); }
+      else msg += " ✓ 比例一致";
+    }
+    el.textContent = msg;
+  }
+  function updateStepsUI() {
+    Array.prototype.forEach.call(document.querySelectorAll(".step-chip"), function (b) {
+      var k = b.getAttribute("data-line");
+      b.classList.toggle("active", k === state.active);
+      b.classList.toggle("off", k === "cardS" && !state.useCardS);
+    });
+    $("step-hint").innerHTML = LINE_META[state.active].hint;
+  }
+  function centerActiveLine() {
+    var l = state.lines[state.active], v = state.view;
+    var c = toImage(v.cssW / 2, v.cssH / 2);
+    var hx = (l.x2 - l.x1) / 2, hy = (l.y2 - l.y1) / 2;
+    var maxHalf = Math.min(v.cssW, v.cssH) * 0.35 / scale(), len = Math.hypot(hx, hy) || 1;
+    if (len > maxHalf) { hx *= maxHalf / len; hy *= maxHalf / len; }
+    l.x1 = c.x - hx; l.y1 = c.y - hy; l.x2 = c.x + hx; l.y2 = c.y + hy;
+    updateReadout(); draw();
+  }
+  function applyMeasure() {
+    var m = currentMeasure(); if (!m) return;
+    state.m[state.paw] = { length: Math.round(m.length * 10) / 10, width: Math.round(m.width * 10) / 10 };
+    renderAll();
+    setStatus("已套用" + (state.paw === "front" ? "前腳" : "後腳") + "：長 " + fmt(m.length) + " × 寬 " + fmt(m.width) + " cm");
+    $("result-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /* ---------------- copy ---------------- */
+  function resultText() {
+    var f = matchSize(state.m.front), r = matchSize(state.m.rear);
+    function line(lbl, d, res) {
+      if (!res) return lbl + "：尚未量測";
+      return lbl + "：長 " + fmt(d.length) + " × 寬 " + fmt(d.width) + " cm → " + (res.status === "ok" ? "建議 " + sizeLabel(res.size) : OUT_MSG);
+    }
+    return "【Berdy’s Paw 狗鞋量測結果】\n品牌：" + brandLabel() + "（預留 +" + state.margin.toFixed(1) + " cm）\n" +
+      line("前腳", state.m.front, f) + "\n" + line("後腳", state.m.rear, r) + "\n" +
+      "※ 量測僅供參考，歡迎免費到店量腳試穿：\n台中市西區大隆路37號／南投縣埔里鎮南昌街162號\n電話 0903603718｜berdyspaw.com";
+  }
+  function copyResult() {
+    var text = resultText();
+    function fallback() {
+      var ta = $("copy-text"); ta.value = text;
+      $("copy-fallback").classList.remove("hidden");
+      ta.focus(); ta.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
+      setStatus(ok ? "已複製量測結果，可以貼到 LINE。" : "");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { $("copy-fallback").classList.add("hidden"); setStatus("已複製量測結果，可以貼到 LINE。"); }, fallback);
+    } else fallback();
+  }
+
+  /* ---------------- wiring ---------------- */
+  function selectBrand(b) { state.brand = b; $("brand-btn-hachi").classList.toggle("active", b === "hachi"); $("brand-btn-wagwear").classList.toggle("active", b === "wagwear"); renderAll(); }
+  function selectPaw(p) { state.paw = p; $("paw-btn-front").classList.toggle("active", p === "front"); $("paw-btn-rear").classList.toggle("active", p === "rear"); renderAll(); }
+  function selectMethod(m) {
+    state.method = m;
+    $("method-btn-photo").classList.toggle("active", m === "photo"); $("method-btn-manual").classList.toggle("active", m === "manual");
+    $("method-photo-box").classList.toggle("hidden", m !== "photo"); $("method-manual-box").classList.toggle("hidden", m !== "manual");
+    if (m !== "photo") stopCamera(); else if (state.img) layoutCanvas(false);
+  }
+  function init() {
+    canvas = $("measure-canvas"); ctx = canvas.getContext("2d");
+    document.querySelectorAll("[data-brand]").forEach(function (b) { b.addEventListener("click", function () { selectBrand(b.getAttribute("data-brand")); }); });
+    document.querySelectorAll("[data-paw]").forEach(function (b) { b.addEventListener("click", function () { selectPaw(b.getAttribute("data-paw")); }); });
+    document.querySelectorAll("[data-method]").forEach(function (b) { b.addEventListener("click", function () { selectMethod(b.getAttribute("data-method")); }); });
+    document.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () {
+      state.tableView = b.getAttribute("data-view");
+      $("tab-active").classList.toggle("active", state.tableView === "active"); $("tab-both").classList.toggle("active", state.tableView === "both"); renderAll(); }); });
+    document.querySelectorAll(".step-chip").forEach(function (b) { b.addEventListener("click", function () {
+      var k = b.getAttribute("data-line");
+      if (k === "cardS" && !state.useCardS) { state.useCardS = true; $("chk-cardS").checked = true; }
+      state.active = k; updateStepsUI(); updateReadout(); draw(); }); });
+    $("chk-cardS").addEventListener("change", function () { state.useCardS = this.checked; if (!state.useCardS && state.active === "cardS") state.active = "cardL"; updateStepsUI(); updateReadout(); draw(); });
+    $("btn-cam-start").addEventListener("click", startCamera);
+    $("btn-cam-stop").addEventListener("click", stopCamera);
+    $("btn-cam-snap").addEventListener("click", snap);
+    $("btn-cam-switch").addEventListener("click", function () { state.facing = state.facing === "environment" ? "user" : "environment"; startCamera(); });
+    $("file-input").addEventListener("change", handleFile);
+    $("btn-retake").addEventListener("click", function () { $("measure-box").classList.add("hidden"); state.img = null; $("method-photo-box").scrollIntoView({ behavior: "smooth" }); });
+    $("btn-apply").addEventListener("click", applyMeasure);
+    $("btn-line-center").addEventListener("click", centerActiveLine);
+    $("zoom-slider").addEventListener("input", function () { setZoom(parseFloat(this.value)); });
+    $("btn-zoom-in").addEventListener("click", function () { setZoom(state.view.zoom * 1.4); });
+    $("btn-zoom-out").addEventListener("click", function () { setZoom(state.view.zoom / 1.4); });
+    $("btn-zoom-reset").addEventListener("click", function () { setZoom(1); });
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointercancel", onUp);
+    canvas.addEventListener("wheel", function (e) { if (!state.img) return; e.preventDefault(); var p = localPoint(e); setZoom(state.view.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), p.x, p.y); }, { passive: false });
+    bindManual("length", "input-length", "range-length");
+    bindManual("width", "input-width", "range-width");
+    $("btn-copy-front-rear").addEventListener("click", function () { state.m.rear = { width: state.m.front.width, length: state.m.front.length }; renderAll(); setStatus("已將前腳數值複製到後腳。"); });
+    $("btn-clear-paw").addEventListener("click", function () { state.m[state.paw] = { width: null, length: null }; renderAll(); });
+    $("margin-slider").addEventListener("input", function () { state.margin = Math.max(0, Math.min(0.6, Math.round(parseFloat(this.value) * 10) / 10)); renderAll(); });
+    $("btn-copy").addEventListener("click", copyResult);
+    var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { layoutCanvas(false); }, 120); });
+    document.addEventListener("visibilitychange", function () { if (document.hidden) stopCamera(); });
+    var reason = cameraUnsupportedReason();
+    if (reason) { $("btn-cam-start").disabled = true; showCamMsg(reason); }
+    renderAll();
+  }
+  // minimal read-only hook for automated testing
+  window.BPSizer = {
+    state: state, toScreen: function (x, y) { var p = toScreen(x, y), r = canvas.getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; },
+    measure: currentMeasure, matchSize: matchSize
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>
+</body>
+</html>
