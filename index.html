@@ -103,6 +103,14 @@
   textarea.copybox { width: 100%; min-height: 160px; font-size: 13px; border-radius: 10px; border: 1px solid var(--bp-border); padding: 8px; }
   @media (max-width: 380px) { .result-size { font-size: 26px; } h1 { font-size: 18px; } .btn { font-size: 14px; } }
 </style>
+<!-- Google Analytics 4（與官網同一個資源） -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-Q5CWPQ0733"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-Q5CWPQ0733');
+</script>
 </head>
 <body>
 <div class="page-wrap">
@@ -263,10 +271,10 @@
       <div style="font-weight:800;font-size:15px;">🐾 免費到店量腳試穿</div>
       <div class="small">歡迎帶毛孩到 Berdy’s Paw 爪爪步門市，現場幫您量腳、試穿到合腳為止。</div>
       <ul class="small">
-        <li><b>台中門市：</b>台中市西區大隆路37號</li>
-        <li><b>埔里門市：</b>南投縣埔里鎮南昌街162號</li>
+        <li><b>台中店：</b>台中市西區大隆路37號</li>
+        <li>埔里地區的毛爸媽，歡迎到經銷合作夥伴諾沐子（南投縣埔里鎮西門里忠孝路206號）試穿。</li>
       </ul>
-      <div class="small">電話：<a href="tel:0903603718">0903-603-718</a>｜官網：<a href="https://www.berdyspaw.com" target="_blank" rel="noopener">berdyspaw.com</a></div>
+      <div class="small">電話：<a href="tel:0925336703">0925-336-703</a>｜官網：<a href="https://www.berdyspaw.com" target="_blank" rel="noopener">berdyspaw.com</a></div>
     </div>
     <div class="btn-row" style="margin-top:10px;">
       <button id="btn-copy" type="button" class="btn btn-primary btn-block">複製量測結果（可貼到 LINE 傳給我們）</button>
@@ -807,7 +815,7 @@
     }
     return "【Berdy’s Paw 狗鞋量測結果】\n品牌：" + brandLabel() + "（預留 +" + state.margin.toFixed(1) + " cm）\n" +
       line("前腳", state.m.front, f) + "\n" + line("後腳", state.m.rear, r) + "\n" +
-      "※ 量測僅供參考，歡迎免費到店量腳試穿：\n台中市西區大隆路37號／南投縣埔里鎮南昌街162號\n電話 0903603718｜berdyspaw.com";
+      "※ 量測僅供參考，歡迎免費到店量腳試穿：\n台中店：台中市西區大隆路37號\n埔里地區的毛爸媽，歡迎到經銷合作夥伴諾沐子（南投縣埔里鎮西門里忠孝路206號）試穿。\n電話 0925336703｜berdyspaw.com";
   }
   function copyResult() {
     var text = resultText();
@@ -880,6 +888,48 @@
     measure: currentMeasure, matchSize: matchSize
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>
+<script>
+/* Berdy's Paw：GA4 追蹤（只讀取畫面，不影響量測邏輯） */
+(function () {
+  function send(name, params) { try { if (typeof gtag === 'function') gtag('event', name, params || {}); } catch (e) {} }
+  var q = new URLSearchParams(location.search);
+  var entry = q.get('utm_content') || '(none)';
+  function brand() {
+    var h = document.getElementById('brand-btn-hachi');
+    return h && h.classList.contains('active') ? 'hachi' : 'wagwear';
+  }
+  function txt(id) { var el = document.getElementById(id); return el ? (el.textContent || '').trim() : ''; }
+  send('sizer_open', { entry_point: entry, utm_source: q.get('utm_source') || '(none)', utm_medium: q.get('utm_medium') || '(none)' });
+
+  var apply = document.getElementById('btn-apply');
+  if (apply) apply.addEventListener('click', function () { send('sizer_measure_applied', { entry_point: entry, brand: brand() }); });
+
+  var copy = document.getElementById('btn-copy');
+  if (copy) copy.addEventListener('click', function () { send('sizer_copy_result', { entry_point: entry, brand: brand() }); });
+
+  var title = document.getElementById('res-title');
+  if (title && window.MutationObserver) {
+    var last = '';
+    new MutationObserver(function () {
+      var t = txt('res-title');
+      if (!t || t === last) return;
+      last = t;
+      if (t.indexOf('請先量測') === 0) return;
+      var type = t.indexOf('前後腳尺碼不同') === 0 ? 'front_rear_differ' : (t.indexOf('超出尺碼範圍') >= 0 ? 'out_of_range' : 'suggested');
+      send('sizer_result_shown', { entry_point: entry, brand: brand(), result_type: type });
+    }).observe(title, { childList: true, characterData: true, subtree: true });
+  }
+
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    var url;
+    try { url = new URL(a.href, location.href); } catch (err) { return; }
+    var host = String(url.hostname || '').replace(/^www\./, '');
+    if (host === 'berdyspaw.com' && url.pathname.indexOf('/campaign/') !== -1) send('sizer_dealer_link_click', { entry_point: entry });
+  }, true);
 })();
 </script>
 </body>
