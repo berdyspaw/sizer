@@ -921,6 +921,15 @@
       send('sizer_result_shown', { entry_point: entry, brand: brand(), result_type: type });
     }).observe(title, { childList: true, characterData: true, subtree: true });
   }
+
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    var url;
+    try { url = new URL(a.href, location.href); } catch (err) { return; }
+    var host = String(url.hostname || '').replace(/^www\./, '');
+    if (host === 'berdyspaw.com' && url.pathname.indexOf('/campaign/') !== -1) send('sizer_dealer_link_click', { entry_point: entry });
+  }, true);
 })();
 </script>
 </body>
