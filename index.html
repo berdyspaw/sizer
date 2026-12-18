@@ -126,7 +126,7 @@
     </div>
     <div class="brand-grid" role="group" aria-label="選擇品牌">
       <button id="brand-btn-hachi" type="button" class="brand-card active" data-brand="hachi"><b>Hachi&amp;co 洞洞鞋</b><span class="muted small">S / M / L</span></button>
-      <button id="brand-btn-wagwear" type="button" class="brand-card" data-brand="wagwear"><b>WagWear 寵物鞋</b><span class="muted small">XXXS～XXXL（含 XXSH）</span></button>
+      <button id="brand-btn-wagwear" type="button" class="brand-card" data-brand="wagwear"><b>Wagwear 寵物鞋</b><span class="muted small">XXXS～XXXL（含 XXSH）</span></button>
     </div>
     <div class="muted small" style="margin-top:6px;">兩個品牌尺碼定義不同，系統只依所選品牌換算，不混用。</div>
   </header>
@@ -296,9 +296,9 @@
       <div class="table-scroll"><table><thead><tr><th>尺碼</th><th>腳寬</th><th>腳長</th><th>參考體重</th><th>常見犬種</th></tr></thead><tbody id="tbody-hachi"></tbody></table></div>
     </div>
     <div id="table-wagwear">
-      <h3>WagWear 寵物鞋（cm）</h3>
+      <h3>Wagwear 寵物鞋（cm）</h3>
       <div class="table-scroll"><table><thead><tr><th>尺碼</th><th>最大腳長</th><th>最大腳寬</th><th>參考體重</th></tr></thead><tbody id="tbody-wagwear"></tbody></table></div>
-      <div class="muted small" style="margin-top:6px;">註：WagWear 尺寸表為鞋子平均展開狀態量測的數據，並非鞋底長度；請特別注意腳掌寬度能否舒適平放在鞋內。</div>
+      <div class="muted small" style="margin-top:6px;">註：Wagwear 尺寸表為鞋子平均展開狀態量測的數據，並非鞋底長度；請特別注意腳掌寬度能否舒適平放在鞋內。</div>
     </div>
   </section>
 
@@ -387,7 +387,7 @@
     }
     return { size: null, status: "over", effW: effW, effL: effL };
   }
-  function brandLabel() { return state.brand === "hachi" ? "Hachi&co 洞洞鞋" : "WagWear 寵物鞋"; }
+  function brandLabel() { return state.brand === "hachi" ? "Hachi&co 洞洞鞋" : "Wagwear 寵物鞋"; }
   function dimText(d) { return d.width == null || d.length == null ? "尚未量測" : "長 " + fmt(d.length) + " × 寬 " + fmt(d.width) + " cm"; }
 
   /* ---------------- render ---------------- */
@@ -417,7 +417,7 @@
 
     $("brand-note").innerHTML = state.brand === "hachi"
       ? "<b>Hachi&amp;co 提醒：</b>依腳寬與腳長同時對照 S / M / L，兩者都要在範圍內；建議以較大的腳掌數值為準。"
-      : "<b>WagWear 提醒：</b>尺寸表為鞋子平均展開狀態的數據，量測時請注意腳掌寬度能否平放在鞋內。";
+      : "<b>Wagwear 提醒：</b>尺寸表為鞋子平均展開狀態的數據，量測時請注意腳掌寬度能否平放在鞋內。";
     renderTables(f, r);
   }
   function renderResultBox(paw, res) {
