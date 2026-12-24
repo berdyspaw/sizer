@@ -28,7 +28,8 @@
   .muted { color: var(--bp-muted); font-size: 13px; }
   .small { font-size: 12px; }
   .accent { color: var(--bp-accent); font-weight: 700; }
-  button, input, label.btn { font-family: inherit; }
+  button, input, label.btn, a.btn { font-family: inherit; }
+  a.btn { text-decoration: none; }
   button { cursor: pointer; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border-radius: 12px; padding: 10px 14px; font-size: 15px; font-weight: 700; border: 1px solid var(--bp-border); background: #fff; color: var(--bp-ink); cursor: pointer; text-align: center; }
   .btn-primary { background: var(--bp-accent); border-color: var(--bp-accent); color: #fff; }
@@ -86,6 +87,13 @@
   .result-size.out { font-size: 15px; color: var(--bp-warn); line-height: 1.35; padding: 6px 0; }
   .overall { background: var(--bp-dark); color: #fff; border-radius: 14px; padding: 12px; margin-top: 10px; }
   .overall-title { font-weight: 800; font-size: 16px; }
+  .buy-box { margin-top: 10px; }
+  .buy-lead { font-weight: 800; font-size: 15px; margin: 0 0 8px; }
+  .buy-group { display: flex; flex-direction: column; gap: 8px; }
+  .buy-group + .buy-group { margin-top: 10px; }
+  .buy-paw { font-weight: 800; font-size: 14px; }
+  .buy-box .btn { width: 100%; white-space: normal; line-height: 1.35; min-height: 44px; }
+  .buy-note { font-size: 13px; color: var(--bp-muted); margin: 8px 0 0; }
   .store { background: #fff8f1; border: 1.5px solid #e3c1a5; border-radius: 14px; padding: 12px; margin-top: 10px; font-size: 14px; }
   .store a { color: var(--bp-accent); font-weight: 700; }
   .store ul { margin: 6px 0; padding-left: 18px; }
@@ -265,6 +273,7 @@
       <div class="result-box" id="res-box-rear"><div class="muted">後腳</div><div id="res-rear" class="result-size">--</div><div id="res-rear-d" class="muted small">尚未量測</div></div>
     </div>
     <div class="overall"><div id="res-title" class="overall-title">請先量測或輸入腳長與腳寬</div><div id="res-desc" class="small" style="opacity:.92;">量完一隻腳就會顯示建議尺碼。</div></div>
+    <div id="buy-box" class="buy-box hidden"></div>
     <div id="brand-note" class="note"></div>
     <div class="note small" style="margin:0;">⚠️ <b>量測僅供參考。</b>照片角度、毛量與站姿都會影響數值；介於兩個尺碼之間或前後腳差很多時，最準的方式是帶狗狗到門市試穿。</div>
     <div class="store">
@@ -390,6 +399,68 @@
   function brandLabel() { return state.brand === "hachi" ? "Hachi&co 洞洞鞋" : "Wagwear 寵物鞋"; }
   function dimText(d) { return d.width == null || d.length == null ? "尚未量測" : "長 " + fmt(d.length) + " × 寬 " + fmt(d.width) + " cm"; }
 
+  /* Shop links: live product pages list these sizes. Mojave pages use 2XL / 3XL for XXL / XXXL.
+     Size is not preselected: ?variant= also picks a colour, and a sold-out variant falls back to another size. */
+  var SHOP_PRODUCTS = {
+    hachi: [
+      { id: "hachi-co", name: "Hachi&Co 洞洞鞋", url: "https://www.berdyspaw.com/products/hachi-co", sizes: ["S", "M", "L"] }
+    ],
+    wagwear: [
+      { id: "wagwear-mojave", name: "Wagwear Mojave 洞洞鞋", url: "https://www.berdyspaw.com/products/%E9%98%B2%E7%87%99%E6%B4%9E%E6%B4%9E%E9%9E%8B", sizes: ["XXXS", "XXS", "XXSH", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "2XL", "3XL"] },
+      { id: "wagwear-mojave-lavender", name: "Wagwear Mojave 薰衣草紫", url: "https://www.berdyspaw.com/products/wagwear-mojave-%E7%8B%97%E7%8B%97%E6%B4%9E%E6%B4%9E%E9%9E%8B%EF%BD%9C%E9%99%90%E5%AE%9A%E8%89%B2-%E8%96%B0%E8%A1%A3%E8%8D%89%E7%B4%AB-%E9%98%B2%E7%87%99%E6%B4%9E%E6%B4%9E%E9%9E%8B-", sizes: ["XXXS", "XXS", "XXSH", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "2XL", "3XL"] },
+      { id: "wagwear-classic", name: "Wagwear Classic 全包雨鞋", url: "https://www.berdyspaw.com/products/%E5%85%A8%E5%8C%85%E9%9B%A8%E9%9E%8B", sizes: ["XXXS", "XXS", "XXSH", "XS", "S", "M", "L", "XL", "XXL", "XXXL"] }
+    ]
+  };
+  function shopSizeListed(product, size) {
+    if (!product || !size) return false;
+    if (product.sizes.indexOf(size) >= 0) return true;
+    if (size === "XXL" && product.sizes.indexOf("2XL") >= 0) return true;
+    if (size === "XXXL" && product.sizes.indexOf("3XL") >= 0) return true;
+    return false;
+  }
+  function shopUrl(base) {
+    var dest = new URL(base);
+    var incoming = new URLSearchParams(location.search);
+    var kept = false;
+    incoming.forEach(function (value, key) {
+      if (key.indexOf("utm_") === 0) { dest.searchParams.set(key, value); kept = true; }
+    });
+    if (!kept) {
+      dest.searchParams.set("utm_source", "sizer");
+      dest.searchParams.set("utm_medium", "referral");
+      dest.searchParams.set("utm_campaign", "sizer_result");
+    }
+    return dest.toString();
+  }
+  function escAttr(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;"); }
+  function buyTargets(f, r) {
+    if (!f && !r) return [];
+    if ((f && f.status !== "ok") || (r && r.status !== "ok")) return [];
+    if (f && r && f.size !== r.size) return [{ paw: "前腳", size: f.size }, { paw: "後腳", size: r.size }];
+    var one = (f && f.status === "ok") ? f : ((r && r.status === "ok") ? r : null);
+    return one ? [{ paw: null, size: one.size }] : [];
+  }
+  function renderBuyBox(f, r) {
+    var box = $("buy-box");
+    var targets = buyTargets(f, r);
+    if (!targets.length) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+    var products = SHOP_PRODUCTS[state.brand] || [];
+    var html = '<div class="buy-lead">前往官網選購</div>';
+    targets.forEach(function (t) {
+      html += '<div class="buy-group">';
+      if (t.paw) html += '<div class="buy-paw">' + t.paw + "建議 " + sizeLabel(t.size) + "</div>";
+      products.forEach(function (p) {
+        var listed = shopSizeListed(p, t.size);
+        var label = listed ? ("看 " + p.name + " " + sizeLabel(t.size) + " 號") : ("看 " + p.name);
+        html += '<a class="btn btn-primary btn-block" href="' + escAttr(shopUrl(p.url)) + '" target="_blank" rel="noopener" data-sizer-buy="1" data-brand="' + state.brand + '" data-size="' + t.size + '" data-product="' + p.id + '">' + label + "</a>";
+      });
+      html += "</div>";
+    });
+    if (state.brand === "wagwear") html += '<div class="buy-note">部分尺碼售完可預訂，約 2–3 週到貨。</div>';
+    box.innerHTML = html;
+    box.classList.remove("hidden");
+  }
+
   /* ---------------- render ---------------- */
   function renderAll() {
     var pawLabel = state.paw === "front" ? "前腳" : "後腳";
@@ -414,6 +485,7 @@
       else { title = "前後腳尺碼不同：前 " + sizeLabel(f.size) + "／後 " + sizeLabel(r.size); desc = "建議前後腳分開選碼，或到門市試穿確認。"; }
     } else { var one = f || r; title = "建議：" + brandLabel() + " " + sizeLabel(one.size); desc = "目前只量了" + (f ? "前腳" : "後腳") + "，建議另一隻也量一下。"; }
     $("res-title").textContent = title; $("res-desc").textContent = desc;
+    renderBuyBox(f, r);
 
     $("brand-note").innerHTML = state.brand === "hachi"
       ? "<b>Hachi&amp;co 提醒：</b>依腳寬與腳長同時對照 S / M / L，兩者都要在範圍內；建議以較大的腳掌數值為準。"
@@ -929,6 +1001,17 @@
     try { url = new URL(a.href, location.href); } catch (err) { return; }
     var host = String(url.hostname || '').replace(/^www\./, '');
     if (host === 'berdyspaw.com' && url.pathname.indexOf('/campaign/') !== -1) send('sizer_dealer_link_click', { entry_point: entry });
+  }, true);
+
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[data-sizer-buy]') : null;
+    if (!a) return;
+    send('sizer_buy_click', {
+      entry_point: entry,
+      brand: a.getAttribute('data-brand') || brand(),
+      size: a.getAttribute('data-size') || '',
+      product: a.getAttribute('data-product') || ''
+    });
   }, true);
 })();
 </script>
