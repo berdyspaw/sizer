@@ -278,6 +278,8 @@
       <div class="result-box" id="res-box-rear"><div class="muted">後腳</div><div id="res-rear" class="result-size">--</div><div id="res-rear-d" class="muted small">尚未量測</div></div>
     </div>
     <div class="overall"><div id="res-title" class="overall-title">請先量測或輸入腳長與腳寬</div><div id="res-desc" class="small" style="opacity:.92;">量完一隻腳就會顯示建議尺碼。</div></div>
+    <div id="small-paw-note" class="note ok hidden"></div>
+    <div id="line-help" class="note hidden"></div>
     <div id="bp-return" class="bp-return hidden">
       <a id="bp-return-btn" class="btn btn-block" href="https://www.berdyspaw.com/products/hachi-co">← 回到商品頁選尺寸</a>
       <p class="bp-return-sub">回到剛剛的頁面，依建議尺碼選尺寸</p>
@@ -365,6 +367,10 @@
 
   var CARD_LONG_MM = 85.6, CARD_SHORT_MM = 53.98;
   var OUT_MSG = "超出尺碼範圍，建議到門市量腳試穿";
+  var SMALL_PAW_NOTE = "小腳掌更適合 Wagwear，幫你換成這個尺碼";
+  var LINE_HELP_URL = "https://lin.ee/VC5WX4p";
+  var LINE_HELP_MSG = "這雙腳掌比 Wagwear 最小尺碼還小，歡迎用 LINE @berdyspaw 問我們，我們幫你確認。";
+  var WAGWEAR_RAIN_URL = "https://www.berdyspaw.com/products/全包雨鞋";
   var LINE_META = {
     cardL: { color: "#2f80ed", name: "卡片長邊", hint: "① 把藍線兩端對齊<b>卡片長邊</b>的兩個角（8.56 cm）。" },
     cardS: { color: "#56ccf2", name: "卡片短邊", hint: "② 把淺藍線兩端對齊<b>卡片短邊</b>的兩個角（5.40 cm），用來校驗比例。" },
@@ -382,6 +388,7 @@
   var state = {
     brand: "hachi", paw: "front", method: "photo", margin: 0, tableView: "active",
     m: { front: { width: null, length: null }, rear: { width: null, length: null } },
+    autoWagwear: false, userBrand: null,
     stream: null, facing: "environment",
     img: null, lines: null, active: "cardL", useCardS: true,
     view: { zoom: 1, ox: 0, oy: 0, s0: 1, cssW: 0, cssH: 0 },
@@ -530,9 +537,40 @@
     return { brand: null, productId: null, via: "default" };
   }
   var BP_SOURCE = bpResolveSource();
+  var BP_ENTRY_BRAND = BP_SOURCE.brand || "hachi";
+  function pawWidthUnderHachiS(dim) {
+    if (!dim || dim.width == null || dim.length == null) return false;
+    return +((dim.width + state.margin).toFixed(1)) < HACHI_MIN_W;
+  }
+  function anyMeasuredPawUnderHachiS() {
+    return pawWidthUnderHachiS(state.m.front) || pawWidthUnderHachiS(state.m.rear);
+  }
+  function applyBrandUI(b) {
+    state.brand = b;
+    $("brand-btn-hachi").classList.toggle("active", b === "hachi");
+    $("brand-btn-wagwear").classList.toggle("active", b === "wagwear");
+  }
+  function syncBrandForMeasurements() {
+    var small = anyMeasuredPawUnderHachiS();
+    if (state.userBrand === "wagwear") {
+      state.autoWagwear = false;
+      applyBrandUI("wagwear");
+      return;
+    }
+    if (BP_ENTRY_BRAND === "hachi" && small) {
+      state.autoWagwear = true;
+      applyBrandUI("wagwear");
+      return;
+    }
+    state.autoWagwear = false;
+    applyBrandUI(state.userBrand || BP_ENTRY_BRAND);
+  }
+  function activeReturnUrl() {
+    return state.autoWagwear ? WAGWEAR_RAIN_URL : BP_RETURN.url;
+  }
   function shopProductsForBrand() {
     var products = (SHOP_PRODUCTS[state.brand] || []).slice();
-    var src = BP_SOURCE.productId;
+    var src = state.autoWagwear ? "wagwear-classic" : BP_SOURCE.productId;
     if (!src) return products;
     products.sort(function (a, b) {
       if (a.id === src && b.id !== src) return -1;
@@ -546,8 +584,11 @@
     if (!box) return;
     if (!(f || r)) { box.classList.add("hidden"); return; }
     var a = $("bp-return-btn");
-    a.href = BP_RETURN.url;
-    a.setAttribute("data-return-source", BP_RETURN.source);
+    a.href = activeReturnUrl();
+    a.setAttribute("data-return-source", state.autoWagwear ? "wagwear-fallback" : BP_RETURN.source);
+    a.textContent = state.autoWagwear ? "← 前往 Wagwear 商品頁選尺寸" : "← 回到商品頁選尺寸";
+    var sub = box.querySelector(".bp-return-sub");
+    if (sub) sub.textContent = state.autoWagwear ? "小腳掌改看 Wagwear 全包雨鞋，依建議尺碼選尺寸" : "回到剛剛的頁面，依建議尺碼選尺寸";
     box.classList.remove("hidden");
   }
   function renderBuyBox(f, r) {
@@ -572,7 +613,9 @@
   }
 
   /* ---------------- render ---------------- */
+  function wagwearUnder(res) { return !!(res && res.status === "under" && state.brand === "wagwear"); }
   function renderAll() {
+    syncBrandForMeasurements();
     var pawLabel = state.paw === "front" ? "前腳" : "後腳";
     $("label-paw").textContent = pawLabel;
     $("apply-paw").textContent = pawLabel;
@@ -588,13 +631,28 @@
     $("res-box-rear").classList.toggle("cur", state.paw === "rear");
 
     var title, desc;
+    var tooSmall = wagwearUnder(f) || wagwearUnder(r);
     if (!f && !r) { title = "請先量測或輸入腳長與腳寬"; desc = "量完一隻腳就會顯示建議尺碼。"; }
+    else if (tooSmall) { title = "這雙腳掌需要再確認"; desc = LINE_HELP_MSG; }
     else if ((f && f.status !== "ok") || (r && r.status !== "ok")) { title = OUT_MSG; desc = "量測值不在 " + brandLabel() + " 尺碼表範圍內，請先確認量法，或直接到門市由店員協助。"; }
     else if (f && r) {
       if (f.size === r.size) { title = "建議：" + brandLabel() + " " + sizeLabel(f.size); desc = "前後腳建議尺碼一致（預留 +" + state.margin.toFixed(1) + " cm）。"; }
       else { title = "前後腳尺碼不同：前 " + sizeLabel(f.size) + "／後 " + sizeLabel(r.size); desc = "建議前後腳分開選碼，或到門市試穿確認。"; }
     } else { var one = f || r; title = "建議：" + brandLabel() + " " + sizeLabel(one.size); desc = "目前只量了" + (f ? "前腳" : "後腳") + "，建議另一隻也量一下。"; }
     $("res-title").textContent = title; $("res-desc").textContent = desc;
+    var smallNote = $("small-paw-note");
+    if (smallNote) {
+      var showSmall = state.autoWagwear && !tooSmall && ((f && f.status === "ok") || (r && r.status === "ok"));
+      smallNote.textContent = SMALL_PAW_NOTE;
+      smallNote.classList.toggle("hidden", !showSmall);
+    }
+    var lineHelp = $("line-help");
+    if (lineHelp) {
+      lineHelp.innerHTML = tooSmall
+        ? '請用 LINE 聯絡我們：<a href="' + LINE_HELP_URL + '" target="_blank" rel="noopener">@berdyspaw</a>'
+        : "";
+      lineHelp.classList.toggle("hidden", !tooSmall);
+    }
     renderBuyBox(f, r);
     renderReturnButton(f, r);
 
@@ -607,7 +665,8 @@
     var el = $("res-" + paw), d = $("res-" + paw + "-d");
     el.classList.remove("out");
     if (!res) { el.textContent = "--"; d.textContent = "尚未量測"; return; }
-    if (res.status !== "ok") { el.textContent = OUT_MSG; el.classList.add("out"); }
+    if (res.status === "under" && state.brand === "wagwear") { el.textContent = "請用 LINE 確認"; el.classList.add("out"); }
+    else if (res.status !== "ok") { el.textContent = OUT_MSG; el.classList.add("out"); }
     else el.textContent = sizeLabel(res.size);
     d.textContent = "含預留：長 " + fmt(res.effL) + " × 寬 " + fmt(res.effW) + " cm";
   }
@@ -991,12 +1050,16 @@
 
   /* ---------------- copy ---------------- */
   function resultText() {
+    syncBrandForMeasurements();
     var f = matchSize(state.m.front), r = matchSize(state.m.rear);
     function line(lbl, d, res) {
       if (!res) return lbl + "：尚未量測";
-      return lbl + "：長 " + fmt(d.length) + " × 寬 " + fmt(d.width) + " cm → " + (res.status === "ok" ? "建議 " + sizeLabel(res.size) : OUT_MSG);
+      if (res.status === "ok") return lbl + "：長 " + fmt(d.length) + " × 寬 " + fmt(d.width) + " cm → 建議 " + sizeLabel(res.size);
+      if (res.status === "under" && state.brand === "wagwear") return lbl + "：長 " + fmt(d.length) + " × 寬 " + fmt(d.width) + " cm → " + LINE_HELP_MSG + " " + LINE_HELP_URL;
+      return lbl + "：長 " + fmt(d.length) + " × 寬 " + fmt(d.width) + " cm → " + OUT_MSG;
     }
     return "【Berdy’s Paw 狗鞋量測結果】\n品牌：" + brandLabel() + "（預留 +" + state.margin.toFixed(1) + " cm）\n" +
+      (state.autoWagwear ? SMALL_PAW_NOTE + "\n" : "") +
       line("前腳", state.m.front, f) + "\n" + line("後腳", state.m.rear, r) + "\n" +
       "※ 量測僅供參考，歡迎免費到店量腳試穿：\n台中店：台中市西區大隆路37號\n埔里地區的毛爸媽，歡迎到經銷合作夥伴諾沐子（南投縣埔里鎮西門里忠孝路206號）試穿。\n電話 0925336703｜berdyspaw.com";
   }
@@ -1015,7 +1078,7 @@
   }
 
   /* ---------------- wiring ---------------- */
-  function selectBrand(b) { state.brand = b; $("brand-btn-hachi").classList.toggle("active", b === "hachi"); $("brand-btn-wagwear").classList.toggle("active", b === "wagwear"); renderAll(); }
+  function selectBrand(b) { state.userBrand = b; applyBrandUI(b); renderAll(); }
   function selectPaw(p) { state.paw = p; $("paw-btn-front").classList.toggle("active", p === "front"); $("paw-btn-rear").classList.toggle("active", p === "rear"); renderAll(); }
   function selectMethod(m) {
     state.method = m;
@@ -1069,8 +1132,8 @@
   window.BPSizer = {
     state: state, toScreen: function (x, y) { var p = toScreen(x, y), r = canvas.getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; },
     measure: currentMeasure, matchSize: matchSize,
-    returnTarget: function () { return { url: BP_RETURN.url, source: BP_RETURN.source }; },
-    sourceTarget: function () { return { brand: BP_SOURCE.brand, productId: BP_SOURCE.productId, via: BP_SOURCE.via }; },
+    returnTarget: function () { return { url: activeReturnUrl(), source: state.autoWagwear ? "wagwear-fallback" : BP_RETURN.source }; },
+    sourceTarget: function () { return { brand: BP_SOURCE.brand, productId: BP_SOURCE.productId, via: BP_SOURCE.via, autoWagwear: state.autoWagwear }; },
     safeReturn: bpSafeReturn
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
