@@ -474,6 +474,73 @@
     return { url: BP_DEFAULT_RETURN, source: "default" };
   }
   var BP_RETURN = bpResolveReturn();
+  /* 依來源商品頁判斷品牌。官網會帶 ?return=目前頁面，商品頁連結另有 utm_content。
+     優先順序：明確 brand 參數 → return 商品頁 → referrer 商品頁 → utm_content。
+     直接開啟、沒有來源時維持預設 Hachi&Co，不依體重自動改品牌。 */
+  function bpDecodeLoose(s) {
+    try { return decodeURIComponent(String(s || "").replace(/\+/g, " ")); } catch (e) { return String(s || ""); }
+  }
+  function bpProductHandleFromUrl(raw) {
+    var safe = bpSafeReturn(raw);
+    if (!safe) return null;
+    try {
+      var path = bpDecodeLoose(new URL(safe).pathname);
+      var m = path.match(/\/products\/([^\/?#]+)/);
+      return m ? m[1] : null;
+    } catch (e) { return null; }
+  }
+  var BP_HANDLE_PRODUCT = {
+    "hachi-co": { brand: "hachi", productId: "hachi-co" },
+    "全包雨鞋": { brand: "wagwear", productId: "wagwear-classic" },
+    "防燙洞洞鞋": { brand: "wagwear", productId: "wagwear-mojave" },
+    "wagwear-mojave-狗狗洞洞鞋｜限定色-薰衣草紫-防燙洞洞鞋-": { brand: "wagwear", productId: "wagwear-mojave-lavender" }
+  };
+  function bpSourceFromHandle(handle) {
+    if (!handle) return null;
+    var key = bpDecodeLoose(handle);
+    if (BP_HANDLE_PRODUCT[key]) return { brand: BP_HANDLE_PRODUCT[key].brand, productId: BP_HANDLE_PRODUCT[key].productId };
+    var lower = key.toLowerCase();
+    if (lower === "hachi-co" || lower.indexOf("hachi") === 0) return { brand: "hachi", productId: "hachi-co" };
+    if (lower.indexOf("wagwear") >= 0 || lower.indexOf("mojave") >= 0 || lower === "classic") return { brand: "wagwear", productId: null };
+    return null;
+  }
+  function bpSourceFromUtmContent(raw) {
+    if (!raw) return null;
+    var c = bpDecodeLoose(raw).replace(/-desc$/i, "");
+    var lower = c.toLowerCase();
+    if (lower === "hachi-co") return { brand: "hachi", productId: "hachi-co" };
+    if (lower === "classic") return { brand: "wagwear", productId: "wagwear-classic" };
+    if (lower === "mojave") return { brand: "wagwear", productId: "wagwear-mojave" };
+    return bpSourceFromHandle(c);
+  }
+  function bpResolveSource() {
+    var q = new URLSearchParams(location.search);
+    var brandParam = String(q.get("brand") || "").toLowerCase();
+    var fromReturn = BP_RETURN.source === "param" ? bpSourceFromHandle(bpProductHandleFromUrl(BP_RETURN.url)) : null;
+    var fromReferrer = BP_RETURN.source === "referrer" ? bpSourceFromHandle(bpProductHandleFromUrl(BP_RETURN.url)) : null;
+    if (!fromReferrer) fromReferrer = bpSourceFromHandle(bpProductHandleFromUrl(document.referrer));
+    var fromUtm = bpSourceFromUtmContent(q.get("utm_content"));
+    var picked = fromReturn || fromReferrer || fromUtm;
+    if (brandParam === "hachi" || brandParam === "wagwear") {
+      return { brand: brandParam, productId: picked && picked.brand === brandParam ? picked.productId : null, via: "brand" };
+    }
+    if (fromReturn) return { brand: fromReturn.brand, productId: fromReturn.productId, via: "return" };
+    if (fromReferrer) return { brand: fromReferrer.brand, productId: fromReferrer.productId, via: "referrer" };
+    if (fromUtm) return { brand: fromUtm.brand, productId: fromUtm.productId, via: "utm_content" };
+    return { brand: null, productId: null, via: "default" };
+  }
+  var BP_SOURCE = bpResolveSource();
+  function shopProductsForBrand() {
+    var products = (SHOP_PRODUCTS[state.brand] || []).slice();
+    var src = BP_SOURCE.productId;
+    if (!src) return products;
+    products.sort(function (a, b) {
+      if (a.id === src && b.id !== src) return -1;
+      if (b.id === src && a.id !== src) return 1;
+      return 0;
+    });
+    return products;
+  }
   function renderReturnButton(f, r) {
     var box = $("bp-return");
     if (!box) return;
@@ -487,7 +554,7 @@
     var box = $("buy-box");
     var targets = buyTargets(f, r);
     if (!targets.length) { box.innerHTML = ""; box.classList.add("hidden"); return; }
-    var products = SHOP_PRODUCTS[state.brand] || [];
+    var products = shopProductsForBrand();
     var html = '<div class="buy-lead">前往官網選購</div>';
     targets.forEach(function (t) {
       html += '<div class="buy-group">';
@@ -996,13 +1063,14 @@
     document.addEventListener("visibilitychange", function () { if (document.hidden) stopCamera(); });
     var reason = cameraUnsupportedReason();
     if (reason) { $("btn-cam-start").disabled = true; showCamMsg(reason); }
-    renderAll();
+    if (BP_SOURCE.brand) selectBrand(BP_SOURCE.brand); else renderAll();
   }
   // minimal read-only hook for automated testing
   window.BPSizer = {
     state: state, toScreen: function (x, y) { var p = toScreen(x, y), r = canvas.getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; },
     measure: currentMeasure, matchSize: matchSize,
     returnTarget: function () { return { url: BP_RETURN.url, source: BP_RETURN.source }; },
+    sourceTarget: function () { return { brand: BP_SOURCE.brand, productId: BP_SOURCE.productId, via: BP_SOURCE.via }; },
     safeReturn: bpSafeReturn
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
