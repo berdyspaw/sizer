@@ -110,6 +110,11 @@
   li { margin-bottom: 4px; }
   textarea.copybox { width: 100%; min-height: 160px; font-size: 13px; border-radius: 10px; border: 1px solid var(--bp-border); padding: 8px; }
   @media (max-width: 380px) { .result-size { font-size: 26px; } h1 { font-size: 18px; } .btn { font-size: 14px; } }
+  /* 量完回到商品頁選尺寸 */
+  .bp-return { margin-top: 12px; }
+  .bp-return .btn { width: 100%; min-height: 52px; font-size: 16px; font-weight: 800; border-radius: 14px; background: #4b2727; border-color: #4b2727; color: #fff; text-decoration: none; }
+  .bp-return .bp-return-sub { margin: 6px 0 0; text-align: center; font-size: 12.5px; color: var(--bp-muted); }
+  @media (max-width: 380px) { .bp-return .btn { font-size: 16px; font-weight: 800; } }
 </style>
 <!-- Google Analytics 4（與官網同一個資源） -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-Q5CWPQ0733"></script>
@@ -273,6 +278,10 @@
       <div class="result-box" id="res-box-rear"><div class="muted">後腳</div><div id="res-rear" class="result-size">--</div><div id="res-rear-d" class="muted small">尚未量測</div></div>
     </div>
     <div class="overall"><div id="res-title" class="overall-title">請先量測或輸入腳長與腳寬</div><div id="res-desc" class="small" style="opacity:.92;">量完一隻腳就會顯示建議尺碼。</div></div>
+    <div id="bp-return" class="bp-return hidden">
+      <a id="bp-return-btn" class="btn btn-block" href="https://www.berdyspaw.com/products/hachi-co">← 回到商品頁選尺寸</a>
+      <p class="bp-return-sub">回到剛剛的頁面，依建議尺碼選尺寸</p>
+    </div>
     <div id="buy-box" class="buy-box hidden"></div>
     <div id="brand-note" class="note"></div>
     <div class="note small" style="margin:0;">⚠️ <b>量測僅供參考。</b>照片角度、毛量與站姿都會影響數值；介於兩個尺碼之間或前後腳差很多時，最準的方式是帶狗狗到門市試穿。</div>
@@ -440,6 +449,40 @@
     var one = (f && f.status === "ok") ? f : ((r && r.status === "ok") ? r : null);
     return one ? [{ paw: null, size: one.size }] : [];
   }
+  /* 回到來源商品頁：只接受 https 的 berdyspaw.com / www.berdyspaw.com */
+  var BP_DEFAULT_RETURN = "https://www.berdyspaw.com/products/hachi-co";
+  function bpSafeReturn(raw) {
+    if (raw == null) return null;
+    var s = String(raw).trim();
+    if (!s) return null;
+    try {
+      var u = new URL(s);
+      if (u.protocol !== "https:") return null;
+      var host = String(u.hostname || "").toLowerCase();
+      if (host !== "berdyspaw.com" && host !== "www.berdyspaw.com") return null;
+      if (u.username || u.password) return null;
+      if (u.port && u.port !== "443") return null;
+      return u.toString();
+    } catch (e) { return null; }
+  }
+  function bpResolveReturn() {
+    var q = new URLSearchParams(location.search);
+    var fromParam = bpSafeReturn(q.get("return"));
+    if (fromParam) return { url: fromParam, source: "param" };
+    var ref = bpSafeReturn(document.referrer);
+    if (ref) return { url: ref, source: "referrer" };
+    return { url: BP_DEFAULT_RETURN, source: "default" };
+  }
+  var BP_RETURN = bpResolveReturn();
+  function renderReturnButton(f, r) {
+    var box = $("bp-return");
+    if (!box) return;
+    if (!(f || r)) { box.classList.add("hidden"); return; }
+    var a = $("bp-return-btn");
+    a.href = BP_RETURN.url;
+    a.setAttribute("data-return-source", BP_RETURN.source);
+    box.classList.remove("hidden");
+  }
   function renderBuyBox(f, r) {
     var box = $("buy-box");
     var targets = buyTargets(f, r);
@@ -486,6 +529,7 @@
     } else { var one = f || r; title = "建議：" + brandLabel() + " " + sizeLabel(one.size); desc = "目前只量了" + (f ? "前腳" : "後腳") + "，建議另一隻也量一下。"; }
     $("res-title").textContent = title; $("res-desc").textContent = desc;
     renderBuyBox(f, r);
+    renderReturnButton(f, r);
 
     $("brand-note").innerHTML = state.brand === "hachi"
       ? "<b>Hachi&amp;co 提醒：</b>依腳寬與腳長同時對照 S / M / L，兩者都要在範圍內；建議以較大的腳掌數值為準。"
@@ -957,7 +1001,9 @@
   // minimal read-only hook for automated testing
   window.BPSizer = {
     state: state, toScreen: function (x, y) { var p = toScreen(x, y), r = canvas.getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; },
-    measure: currentMeasure, matchSize: matchSize
+    measure: currentMeasure, matchSize: matchSize,
+    returnTarget: function () { return { url: BP_RETURN.url, source: BP_RETURN.source }; },
+    safeReturn: bpSafeReturn
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
