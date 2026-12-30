@@ -292,7 +292,7 @@
       <div class="small">歡迎帶毛孩到 Berdy’s Paw 爪爪步門市，現場幫您量腳、試穿到合腳為止。</div>
       <ul class="small">
         <li><b>台中店：</b>台中市西區大隆路37號</li>
-        <li>埔里地區的毛爸媽，歡迎到經銷合作夥伴諾沐子（南投縣埔里鎮西門里忠孝路206號）試穿。</li>
+        <li id="bp-puli"><b>埔里・諾沐子</b>（南投縣埔里鎮西門里忠孝路206號）：現場提供美國 Hachi&Co 洞洞鞋全尺碼免費試穿，試穿後由店家協助訂購。</li>
       </ul>
       <div class="small">電話：<a href="tel:0925336703">0925-336-703</a>｜官網：<a href="https://www.berdyspaw.com" target="_blank" rel="noopener">berdyspaw.com</a></div>
     </div>
@@ -545,10 +545,13 @@
   function anyMeasuredPawUnderHachiS() {
     return pawWidthUnderHachiS(state.m.front) || pawWidthUnderHachiS(state.m.rear);
   }
+  function puliVisible() { return state.brand === "hachi" && !state.autoWagwear; }
+  function updatePuli() { var li = document.getElementById("bp-puli"); if (li) li.style.display = puliVisible() ? "" : "none"; }
   function applyBrandUI(b) {
     state.brand = b;
     $("brand-btn-hachi").classList.toggle("active", b === "hachi");
     $("brand-btn-wagwear").classList.toggle("active", b === "wagwear");
+    updatePuli();
   }
   function syncBrandForMeasurements() {
     var small = anyMeasuredPawUnderHachiS();
@@ -587,6 +590,7 @@
     a.href = activeReturnUrl();
     a.setAttribute("data-return-source", state.autoWagwear ? "wagwear-fallback" : BP_RETURN.source);
     a.textContent = state.autoWagwear ? "← 前往 Wagwear 商品頁選尺寸" : "← 回到商品頁選尺寸";
+    updatePuli();
     var sub = box.querySelector(".bp-return-sub");
     if (sub) sub.textContent = state.autoWagwear ? "小腳掌改看 Wagwear 全包雨鞋，依建議尺碼選尺寸" : "回到剛剛的頁面，依建議尺碼選尺寸";
     box.classList.remove("hidden");
@@ -1061,7 +1065,7 @@
     return "【Berdy’s Paw 狗鞋量測結果】\n品牌：" + brandLabel() + "（預留 +" + state.margin.toFixed(1) + " cm）\n" +
       (state.autoWagwear ? SMALL_PAW_NOTE + "\n" : "") +
       line("前腳", state.m.front, f) + "\n" + line("後腳", state.m.rear, r) + "\n" +
-      "※ 量測僅供參考，歡迎免費到店量腳試穿：\n台中店：台中市西區大隆路37號\n埔里地區的毛爸媽，歡迎到經銷合作夥伴諾沐子（南投縣埔里鎮西門里忠孝路206號）試穿。\n電話 0925336703｜berdyspaw.com";
+      "※ 量測僅供參考，歡迎免費到店量腳試穿：\n台中店：台中市西區大隆路37號\n" + (puliVisible() ? "埔里・諾沐子（南投縣埔里鎮西門里忠孝路206號）：現場提供美國 Hachi&Co 洞洞鞋全尺碼免費試穿，試穿後由店家協助訂購。\n" : "") + "電話 0925336703｜berdyspaw.com";
   }
   function copyResult() {
     var text = resultText();
