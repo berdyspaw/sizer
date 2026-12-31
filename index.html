@@ -633,7 +633,9 @@
     var a = $("bp-return-btn");
     a.setAttribute("href", activeReturnUrl());
     a.setAttribute("data-return-source", state.autoWagwear ? "wagwear-fallback" : BP_RETURN.source);
-    a.textContent = state.autoWagwear ? "← 前往 Wagwear 商品頁選尺寸" : "← 回到商品頁選尺寸";
+    var returnIsProduct = false;
+    try { returnIsProduct = new URL(BP_RETURN.url).pathname.indexOf("/products/") !== -1; } catch (e) {}
+    a.textContent = state.autoWagwear ? "← 前往 Wagwear 商品頁選尺寸" : (returnIsProduct ? "← 回到商品頁選尺寸" : "← 回到剛剛的頁面");
     updatePuli();
     var sub = box.querySelector(".bp-return-sub");
     if (sub) sub.textContent = state.autoWagwear ? "小腳掌改看 Wagwear 全包雨鞋，依建議尺碼選尺寸" : "回到剛剛的頁面，依建議尺碼選尺寸";
