@@ -416,7 +416,7 @@
   function dimText(d) { return d.width == null || d.length == null ? "尚未量測" : "長 " + fmt(d.length) + " × 寬 " + fmt(d.width) + " cm"; }
 
   /* Shop links: live product pages list these sizes. Mojave pages use 2XL / 3XL for XXL / XXXL.
-     Size is not preselected: ?variant= also picks a colour, and a sold-out variant falls back to another size. */
+     Buy links preselect size with ?variant=, which also selects a colour. A sold-out variant falls back to the default variant. */
   var SHOP_PRODUCTS = {
     hachi: [
       { id: "hachi-co", name: "Hachi&Co 洞洞鞋", url: "https://www.berdyspaw.com/products/hachi-co", sizes: ["S", "M", "L"] }
@@ -450,6 +450,15 @@
   function shopUrl(base) {
     return bpStripUtm(base);
   }
+  /* 尺碼 → 官網規格 ID（2026-12-31）；售完尺碼不帶 variant。 */
+  var SHOP_VARIANTS = {
+    "hachi-co": { "S": "80795365", "M": "80795366", "L": "80795367" },
+    "wagwear-mojave": { "XXXS": "71766609", "XXS": "71766619", "XXSH": "71766630", "XS": "71766639", "S": "71766649", "M": "71757915", "L": "71757927", "XL": "71757937", "XXL": "71757961", "XXXL": "71757973" },
+    "wagwear-mojave-lavender": { "XXXS": "83208525", "XXS": "83208526", "XXSH": "83208527", "XS": "83208528", "S": "83208529", "M": "83208530", "L": "83208534", "XL": "83208535" },
+    "wagwear-classic": { "XXXS": "71760421", "XXS": "71760431", "XXSH": "71760441", "XS": "71760451", "S": "71760461", "M": "71760471", "L": "71760482", "XL": "71760491", "XXL": "71760501", "XXXL": "71760511" }
+  };
+  function shopVariantFor(product, size) { if (!product || !size) return null; var key = size === "2XL" ? "XXL" : (size === "3XL" ? "XXXL" : size); var map = SHOP_VARIANTS[product.id]; if (!map || !map[key]) return null; return map[key]; }
+  function shopBuyUrl(product, size) { var base = shopUrl(product.url); if (!shopSizeListed(product, size)) return base; var id = shopVariantFor(product, size); if (!id) return base; var u = new URL(base); u.searchParams.set("variant", id); return bpStripUtm(u); }
   function escAttr(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;"); }
   function buyTargets(f, r) {
     if (!f && !r) return [];
@@ -609,7 +618,7 @@
       products.forEach(function (p) {
         var listed = shopSizeListed(p, t.size);
         var label = listed ? ("看 " + p.name + " " + sizeLabel(t.size) + " 號") : ("看 " + p.name);
-        html += '<a class="btn btn-primary btn-block" href="' + escAttr(shopUrl(p.url)) + '" target="_blank" rel="noopener" data-sizer-buy="1" data-brand="' + state.brand + '" data-size="' + t.size + '" data-product="' + p.id + '">' + label + "</a>";
+        html += '<a class="btn btn-primary btn-block" href="' + escAttr(shopBuyUrl(p, t.size)) + '" target="_blank" rel="noopener" data-sizer-buy="1" data-brand="' + state.brand + '" data-size="' + t.size + '" data-product="' + p.id + '">' + label + "</a>";
       });
       html += "</div>";
     });
@@ -1159,7 +1168,7 @@
 (function () {
   function send(name, params) { try { if (typeof gtag === 'function') gtag('event', name, params || {}); } catch (e) {} }
   var q = new URLSearchParams(location.search);
-  var entry = q.get('utm_content') || '(none)';
+  var bpFrom = q.get('bp_from') || ''; var entry = bpFrom ? bpFrom.toLowerCase().slice(0, 100) : (q.get('utm_content') || '(none)');
   function clipParam(v) {
     var s = String(v == null ? '' : v).toLowerCase();
     return s.length > 100 ? s.slice(0, 100) : s;
@@ -1213,7 +1222,7 @@
 
   var returnBtn = document.getElementById('bp-return-btn');
   if (returnBtn) returnBtn.addEventListener('click', function () {
-    send('sizer_return_click', { brand: clipParam(brand()), entry_point: clipParam(entry || '(none)') });
+    send('sizer_return_click', { brand: clipParam(brand()), entry_point: clipParam(entry || '(none)'), transport_type: 'beacon' });
   });
 })();
 </script>
