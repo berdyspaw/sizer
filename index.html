@@ -114,6 +114,7 @@
   .bp-return { margin-top: 12px; }
   .bp-return .btn { width: 100%; min-height: 52px; font-size: 16px; font-weight: 800; border-radius: 14px; background: #4b2727; border-color: #4b2727; color: #fff; text-decoration: none; }
   .bp-return .bp-return-sub { margin: 6px 0 0; text-align: center; font-size: 12.5px; color: var(--bp-muted); }
+  #bp-wagwear-fit { margin-top: 10px; min-height: 44px; }
   @media (max-width: 380px) { .bp-return .btn { font-size: 16px; font-weight: 800; } }
 </style>
 <!-- Google Analytics 4（與官網同一個資源） -->
@@ -302,6 +303,7 @@
     </div>
     <div class="overall"><div id="res-title" class="overall-title">請先量測或輸入腳長與腳寬</div><div id="res-desc" class="small" style="opacity:.92;">量完一隻腳就會顯示建議尺碼。</div></div>
     <div id="small-paw-note" class="note ok hidden"></div>
+    <a id="bp-wagwear-fit" class="btn btn-primary btn-block hidden" href="https://www.berdyspaw.com/products/全包雨鞋" target="_blank" rel="noopener" data-sizer-buy="1" data-brand="wagwear" data-product="wagwear-classic">看 Wagwear 合適尺寸</a>
     <div id="line-help" class="note hidden"></div>
     <div id="bp-return" class="bp-return hidden">
       <a id="bp-return-btn" class="btn btn-block" href="https://www.berdyspaw.com/products/hachi-co">← 回到商品頁選尺寸</a>
@@ -613,7 +615,26 @@
     applyBrandUI(state.userBrand || BP_ENTRY_BRAND);
   }
   function activeReturnUrl() {
-    return bpWithInternal(state.autoWagwear ? WAGWEAR_RAIN_URL : BP_RETURN.url);
+    return bpWithInternal(BP_RETURN.url);
+  }
+  function wagwearClassicProduct() {
+    var list = SHOP_PRODUCTS.wagwear || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === "wagwear-classic") return list[i];
+    return null;
+  }
+  function wagwearFitSize(f, r) {
+    var targets = buyTargets(f, r);
+    return targets.length === 1 ? targets[0].size : "";
+  }
+  function renderWagwearFitButton(f, r) {
+    var a = $("bp-wagwear-fit");
+    if (!a) return;
+    if (!state.autoWagwear) { a.classList.add("hidden"); return; }
+    var product = wagwearClassicProduct();
+    var size = wagwearFitSize(f, r);
+    a.setAttribute("href", product ? shopBuyUrl(product, size) : bpWithInternal(WAGWEAR_RAIN_URL));
+    a.setAttribute("data-size", size || "");
+    a.classList.remove("hidden");
   }
   function shopProductsForBrand() {
     var products = (SHOP_PRODUCTS[state.brand] || []).slice();
@@ -632,10 +653,10 @@
     if (!(f || r)) { box.classList.add("hidden"); return; }
     var a = $("bp-return-btn");
     a.setAttribute("href", activeReturnUrl());
-    a.setAttribute("data-return-source", state.autoWagwear ? "wagwear-fallback" : BP_RETURN.source);
+    a.setAttribute("data-return-source", BP_RETURN.source);
     var returnIsProduct = false;
     try { returnIsProduct = new URL(BP_RETURN.url).pathname.indexOf("/products/") !== -1; } catch (e) {}
-    a.textContent = state.autoWagwear ? "← 前往 Wagwear 商品頁選尺寸" : (returnIsProduct ? "← 回到商品頁選尺寸" : "← 回到剛剛的頁面");
+    a.textContent = returnIsProduct ? "← 回到商品頁選尺寸" : "← 回到剛剛的頁面";
     updatePuli();
     var sub = box.querySelector(".bp-return-sub");
     if (sub) sub.textContent = state.autoWagwear ? "小腳掌改看 Wagwear 全包雨鞋，依建議尺碼選尺寸" : "回到剛剛的頁面，依建議尺碼選尺寸";
@@ -703,6 +724,7 @@
         : "";
       lineHelp.classList.toggle("hidden", !tooSmall);
     }
+    renderWagwearFitButton(f, r);
     renderBuyBox(f, r);
     renderReturnButton(f, r);
 
@@ -1191,7 +1213,7 @@
   window.BPSizer = {
     state: state, toScreen: function (x, y) { var p = toScreen(x, y), r = canvas.getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; },
     measure: currentMeasure, matchSize: matchSize,
-    returnTarget: function () { return { url: activeReturnUrl(), source: state.autoWagwear ? "wagwear-fallback" : BP_RETURN.source }; },
+    returnTarget: function () { return { url: activeReturnUrl(), source: BP_RETURN.source }; },
     sourceTarget: function () { return { brand: BP_SOURCE.brand, productId: BP_SOURCE.productId, via: BP_SOURCE.via, autoWagwear: state.autoWagwear }; },
     safeReturn: bpSafeReturn
   };
