@@ -434,19 +434,21 @@
     if (size === "XXXL" && product.sizes.indexOf("3XL") >= 0) return true;
     return false;
   }
-  function shopUrl(base) {
-    var dest = new URL(base);
-    var incoming = new URLSearchParams(location.search);
-    var kept = false;
-    incoming.forEach(function (value, key) {
-      if (key.indexOf("utm_") === 0) { dest.searchParams.set(key, value); kept = true; }
-    });
-    if (!kept) {
-      dest.searchParams.set("utm_source", "sizer");
-      dest.searchParams.set("utm_medium", "referral");
-      dest.searchParams.set("utm_campaign", "sizer_result");
+  function bpStripUtm(raw) {
+    try {
+      var u = raw instanceof URL ? raw : new URL(String(raw), location.href);
+      var drop = [];
+      u.searchParams.forEach(function (_value, key) {
+        if (String(key).toLowerCase().indexOf("utm_") === 0) drop.push(key);
+      });
+      drop.forEach(function (key) { u.searchParams.delete(key); });
+      return u.toString();
+    } catch (e) {
+      return raw;
     }
-    return dest.toString();
+  }
+  function shopUrl(base) {
+    return bpStripUtm(base);
   }
   function escAttr(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;"); }
   function buyTargets(f, r) {
@@ -469,7 +471,7 @@
       if (host !== "berdyspaw.com" && host !== "www.berdyspaw.com") return null;
       if (u.username || u.password) return null;
       if (u.port && u.port !== "443") return null;
-      return u.toString();
+      return bpStripUtm(u);
     } catch (e) { return null; }
   }
   function bpResolveReturn() {
@@ -569,7 +571,7 @@
     applyBrandUI(state.userBrand || BP_ENTRY_BRAND);
   }
   function activeReturnUrl() {
-    return state.autoWagwear ? WAGWEAR_RAIN_URL : BP_RETURN.url;
+    return bpStripUtm(state.autoWagwear ? WAGWEAR_RAIN_URL : BP_RETURN.url);
   }
   function shopProductsForBrand() {
     var products = (SHOP_PRODUCTS[state.brand] || []).slice();
@@ -587,7 +589,7 @@
     if (!box) return;
     if (!(f || r)) { box.classList.add("hidden"); return; }
     var a = $("bp-return-btn");
-    a.href = activeReturnUrl();
+    a.href = bpStripUtm(activeReturnUrl());
     a.setAttribute("data-return-source", state.autoWagwear ? "wagwear-fallback" : BP_RETURN.source);
     a.textContent = state.autoWagwear ? "← 前往 Wagwear 商品頁選尺寸" : "← 回到商品頁選尺寸";
     updatePuli();
@@ -1130,6 +1132,15 @@
     document.addEventListener("visibilitychange", function () { if (document.hidden) stopCamera(); });
     var reason = cameraUnsupportedReason();
     if (reason) { $("btn-cam-start").disabled = true; showCamMsg(reason); }
+    document.querySelectorAll("a[href]").forEach(function (a) {
+      try {
+        var href = a.getAttribute("href");
+        if (!href) return;
+        var u = new URL(href, location.href);
+        var host = String(u.hostname || "").toLowerCase();
+        if (host === "berdyspaw.com" || host === "www.berdyspaw.com") a.setAttribute("href", bpStripUtm(u));
+      } catch (e) {}
+    });
     if (BP_SOURCE.brand) selectBrand(BP_SOURCE.brand); else renderAll();
   }
   // minimal read-only hook for automated testing
@@ -1149,6 +1160,10 @@
   function send(name, params) { try { if (typeof gtag === 'function') gtag('event', name, params || {}); } catch (e) {} }
   var q = new URLSearchParams(location.search);
   var entry = q.get('utm_content') || '(none)';
+  function clipParam(v) {
+    var s = String(v == null ? '' : v).toLowerCase();
+    return s.length > 100 ? s.slice(0, 100) : s;
+  }
   function brand() {
     var h = document.getElementById('brand-btn-hachi');
     return h && h.classList.contains('active') ? 'hachi' : 'wagwear';
@@ -1188,12 +1203,18 @@
     var a = e.target && e.target.closest ? e.target.closest('a[data-sizer-buy]') : null;
     if (!a) return;
     send('sizer_buy_click', {
-      entry_point: entry,
-      brand: a.getAttribute('data-brand') || brand(),
-      size: a.getAttribute('data-size') || '',
-      product: a.getAttribute('data-product') || ''
+      brand: clipParam(a.getAttribute('data-brand') || brand()),
+      size: clipParam(a.getAttribute('data-size') || ''),
+      product_id: clipParam(a.getAttribute('data-product') || ''),
+      entry_point: clipParam(entry || '(none)'),
+      transport_type: 'beacon'
     });
   }, true);
+
+  var returnBtn = document.getElementById('bp-return-btn');
+  if (returnBtn) returnBtn.addEventListener('click', function () {
+    send('sizer_return_click', { brand: clipParam(brand()), entry_point: clipParam(entry || '(none)') });
+  });
 })();
 </script>
 </body>
