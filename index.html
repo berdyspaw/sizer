@@ -122,7 +122,30 @@
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
-  gtag('config', 'G-Q5CWPQ0733');
+  window.BP_INTERNAL = null;
+  try {
+    var bpQ = new URLSearchParams(location.search);
+    if (bpQ.has("bp_internal")) {
+      window.BP_INTERNAL = bpQ.get("bp_internal");
+    } else {
+      var bpRet = bpQ.get("return");
+      if (bpRet != null && String(bpRet).indexOf("bp_internal") !== -1) {
+        try {
+          var bpRu = new URL(bpRet);
+          window.BP_INTERNAL = bpRu.searchParams.has("bp_internal") ? bpRu.searchParams.get("bp_internal") : "";
+        } catch (eRet) {
+          window.BP_INTERNAL = "";
+        }
+      }
+    }
+  } catch (eBp) {}
+  if (window.BP_INTERNAL !== null) {
+    var bpCfg = { traffic_type: "internal" };
+    if (window.BP_INTERNAL === "debug") bpCfg.debug_mode = true;
+    gtag("config", "G-Q5CWPQ0733", bpCfg);
+  } else {
+    gtag("config", "G-Q5CWPQ0733");
+  }
 </script>
 </head>
 <body>
@@ -458,7 +481,17 @@
     "wagwear-classic": { "XXXS": "71760421", "XXS": "71760431", "XXSH": "71760441", "XS": "71760451", "S": "71760461", "M": "71760471", "L": "71760482", "XL": "71760491", "XXL": "71760501", "XXXL": "71760511" }
   };
   function shopVariantFor(product, size) { if (!product || !size) return null; var key = size === "2XL" ? "XXL" : (size === "3XL" ? "XXXL" : size); var map = SHOP_VARIANTS[product.id]; if (!map || !map[key]) return null; return map[key]; }
-  function shopBuyUrl(product, size) { var base = shopUrl(product.url); if (!shopSizeListed(product, size)) return base; var id = shopVariantFor(product, size); if (!id) return base; var u = new URL(base); u.searchParams.set("variant", id); return bpStripUtm(u); }
+  function bpWithInternal(url) {
+    if (window.BP_INTERNAL === null || window.BP_INTERNAL === undefined) return url;
+    try {
+      var raw = String(url);
+      var u = new URL(raw, location.href);
+      if (u.searchParams.has("bp_internal")) return raw;
+      u.searchParams.set("bp_internal", window.BP_INTERNAL);
+      return u.toString();
+    } catch (e) { return url; }
+  }
+  function shopBuyUrl(product, size) { var base = shopUrl(product.url); if (!shopSizeListed(product, size)) return bpWithInternal(base); var id = shopVariantFor(product, size); if (!id) return bpWithInternal(base); var u = new URL(base); u.searchParams.set("variant", id); return bpWithInternal(bpStripUtm(u)); }
   function escAttr(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;"); }
   function buyTargets(f, r) {
     if (!f && !r) return [];
@@ -480,7 +513,7 @@
       if (host !== "berdyspaw.com" && host !== "www.berdyspaw.com") return null;
       if (u.username || u.password) return null;
       if (u.port && u.port !== "443") return null;
-      return bpStripUtm(u);
+      return s;
     } catch (e) { return null; }
   }
   function bpResolveReturn() {
@@ -580,7 +613,7 @@
     applyBrandUI(state.userBrand || BP_ENTRY_BRAND);
   }
   function activeReturnUrl() {
-    return bpStripUtm(state.autoWagwear ? WAGWEAR_RAIN_URL : BP_RETURN.url);
+    return bpWithInternal(state.autoWagwear ? WAGWEAR_RAIN_URL : BP_RETURN.url);
   }
   function shopProductsForBrand() {
     var products = (SHOP_PRODUCTS[state.brand] || []).slice();
@@ -598,7 +631,7 @@
     if (!box) return;
     if (!(f || r)) { box.classList.add("hidden"); return; }
     var a = $("bp-return-btn");
-    a.href = bpStripUtm(activeReturnUrl());
+    a.setAttribute("href", activeReturnUrl());
     a.setAttribute("data-return-source", state.autoWagwear ? "wagwear-fallback" : BP_RETURN.source);
     a.textContent = state.autoWagwear ? "← 前往 Wagwear 商品頁選尺寸" : "← 回到商品頁選尺寸";
     updatePuli();
@@ -1147,7 +1180,7 @@
         if (!href) return;
         var u = new URL(href, location.href);
         var host = String(u.hostname || "").toLowerCase();
-        if (host === "berdyspaw.com" || host === "www.berdyspaw.com") a.setAttribute("href", bpStripUtm(u));
+        if (host === "berdyspaw.com" || host === "www.berdyspaw.com") a.setAttribute("href", bpWithInternal(bpStripUtm(u)));
       } catch (e) {}
     });
     if (BP_SOURCE.brand) selectBrand(BP_SOURCE.brand); else renderAll();
