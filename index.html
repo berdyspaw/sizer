@@ -659,7 +659,10 @@
     a.textContent = returnIsProduct ? "← 回到商品頁選尺寸" : "← 回到剛剛的頁面";
     updatePuli();
     var sub = box.querySelector(".bp-return-sub");
-    if (sub) sub.textContent = state.autoWagwear ? "小腳掌改看 Wagwear 全包雨鞋，依建議尺碼選尺寸" : "回到剛剛的頁面，依建議尺碼選尺寸";
+    if (sub) {
+      sub.textContent = "回到剛剛的頁面，依建議尺碼選尺寸";
+      sub.classList.toggle("hidden", !!state.autoWagwear);
+    }
     box.classList.remove("hidden");
   }
   function renderBuyBox(f, r) {
